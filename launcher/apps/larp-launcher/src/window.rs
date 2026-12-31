@@ -568,7 +568,7 @@ impl Surface {
             let hwnd = CreateWindowExW(
                 WINDOW_EX_STYLE(0),
                 class,
-                w!("LMB Launcher"),
+                w!("Imperio"),
                 WS_OVERLAPPEDWINDOW,
                 area.left + (area.right - area.left - width) / 2,
                 area.top + (area.bottom - area.top - height) / 2,
@@ -1015,7 +1015,7 @@ fn handle(a: &mut AppState, hwnd: HWND, effect: Result<Action>) -> Option<Action
             Action::PickPresetImport => {
                 let filters = [
                     COMDLG_FILTERSPEC {
-                        pszName: w!("LMB Presets (.toml)"),
+                        pszName: w!("Imperio Presets (.toml)"),
                         pszSpec: w!("*.toml"),
                     },
                     COMDLG_FILTERSPEC {
@@ -1376,7 +1376,7 @@ fn claim_window() -> Result<Option<std::os::windows::io::OwnedHandle>> {
         Ok(crate::claim_gui(guard, exists, || {
             // The first process may still be registering the window class.
             for _ in 0..40 {
-                if let Ok(hwnd) = FindWindowW(w!("LarpLauncherWindow"), w!("LMB Launcher")) {
+                if let Ok(hwnd) = FindWindowW(w!("LarpLauncherWindow"), w!("Imperio")) {
                     if IsIconic(hwnd).as_bool() {
                         let _ = ShowWindow(hwnd, SW_RESTORE);
                     }

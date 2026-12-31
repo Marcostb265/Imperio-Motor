@@ -222,7 +222,7 @@ const PRESET_KEEP: u32 = 2095;
 const ACH_ITEM_BASE: u32 = 2100;
 const CHOICE: u32 = 2700;
 const TEMPLATE: u32 = 3000;
-const RELEASES: &str = "https://github.com/larp-more-better/larp-more-better/releases";
+const RELEASES: &str = "https://github.com/Marcostb265/Imperio-Motor/releases";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Page {

@@ -21,12 +21,12 @@ mod winhttp;
 
 /// Primary GitHub Releases API endpoint (all releases; drafts ignored).
 pub const DEFAULT_RELEASE_API: &str =
-    "https://api.github.com/repos/larp-more-better/larp-more-better/releases";
+    "https://api.github.com/repos/Marcostb265/Imperio-Motor/releases";
 /// Optional release mirror for distributor builds.
 pub const DEFAULT_FALLBACK_RELEASE_API: Option<&str> = option_env!("LARP_FALLBACK_RELEASE_API");
 /// Default web releases page used for Release Notes fallback.
 pub const DEFAULT_RELEASES_PAGE: &str =
-    "https://github.com/larp-more-better/larp-more-better/releases";
+    "https://github.com/Marcostb265/Imperio-Motor/releases";
 
 pub const EXTERNAL_UPDATER_VAR: &str = "RECOMPLAUNCHER";
 const MAX_API_BYTES: usize = 4 << 20;
@@ -599,6 +599,13 @@ fn api_headers_for(url: &str) -> &'static [(&'static str, &'static str)] {
 
 fn zip_asset_priority(lower_name: &str) -> u8 {
     if lower_name.contains("pdb") || lower_name.contains("symbols") {
+        return 0;
+    }
+    // Only the complete package can update an installation; the small one holds the runtime alone.
+    if lower_name.starts_with("motor-imperio-completo-") {
+        return 4;
+    }
+    if lower_name.starts_with("motor-imperio-") {
         return 0;
     }
     if lower_name.starts_with("larpmorebetter") || lower_name.starts_with("larp-more-better") {
@@ -3311,8 +3318,28 @@ mod tests {
     fn default_endpoint_targets_github() {
         assert_eq!(
             DEFAULT_RELEASE_API,
-            "https://api.github.com/repos/larp-more-better/larp-more-better/releases"
+            "https://api.github.com/repos/Marcostb265/Imperio-Motor/releases"
         );
+    }
+
+    #[test]
+    fn only_the_complete_imperio_package_is_an_update() -> Result<()> {
+        let release = |names: &[&str]| {
+            let assets: Vec<_> = names
+                .iter()
+                .map(|n| serde_json::json!({"name": n, "browser_download_url": format!("https://example.test/{n}")}))
+                .collect();
+            parse_release_json(
+                &serde_json::to_vec(&serde_json::json!({"tag_name": "v0.9.2-imperio.1", "assets": assets})).unwrap(),
+            )
+        };
+        let small = "Motor-Imperio-0.9.2-1.zip";
+        let full = "Motor-Imperio-Completo-0.9.2-1.zip";
+        for names in [[small, full], [full, small]] {
+            assert_eq!(release(&names)?.asset_name.as_deref(), Some(full));
+        }
+        assert!(!release(&[small])?.has_download());
+        Ok(())
     }
 
     #[test]

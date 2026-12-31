@@ -14,10 +14,14 @@ O Motor Imperio não é um produto oficial do projeto Larp.
 - `crates/larp-ingame-ui/src/paint.rs`: o menu dentro do jogo e os avisos dizem Imperio.
 - `crates/larp-gpu/src/host.rs`: o texto de desempenho no título da janela diz Imperio.
 - `locales/pt-BR.json`: textos do carregamento.
+- `launcher/`: nome, ícone e textos do Imperio; as atualizações e os relatórios de erros usam as páginas do Imperio, e só o pacote completo conta como atualização.
+- `tools/larp-convert`: aceita a HAL compilada a partir deste código (só muda a impressão digital esperada).
+- `launcher/distribution/README.txt`: instruções do Imperio.
+- `NOTICE.md`: direitos de autor das alterações.
 - `README.md`: apresentação deste projeto. O original passou para `README-LARP.md`.
 - `crates/larp-gpu/src/overlay/ingame/tests.rs` e `crates/larp-ingame-ui/tests/prewarm_shots.rs`: testes do ecrã novo.
 
 Os nomes internos (`larp_runtime`, variáveis `LARP_*`, `lmb.toml`) mantêm-se, porque o jogo convertido,
 as definições e a cache dependem deles.
 
-Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.1`.
+Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.2`.

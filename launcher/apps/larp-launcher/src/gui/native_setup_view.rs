@@ -1082,7 +1082,7 @@ impl AppState {
         // Header strip
         label(
             p,
-            "LARP MORE BETTER · NATIVE SETUP",
+            "MOTOR IMPERIO · POR ANDRÉ DIAS",
             left,
             y + 24.,
             font::LABEL,

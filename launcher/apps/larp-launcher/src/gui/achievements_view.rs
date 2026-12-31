@@ -546,19 +546,19 @@ impl AppState {
             } else if self.cfg.achievements.toasts == "auto" {
                 (
                     format!(
-                        "External mod active ({}) · LMB toasts paused (Auto)",
+                        "External mod active ({}) · Imperio toasts paused (Auto)",
                         ext.name
                     ),
                     AMBER,
                 )
             } else if self.cfg.achievements.toasts == "on" {
                 (
-                    format!("External mod active ({}) · LMB toasts forced On", ext.name),
+                    format!("External mod active ({}) · Imperio toasts forced On", ext.name),
                     PINK,
                 )
             } else {
                 (
-                    format!("External mod active ({}) · LMB toasts Off", ext.name),
+                    format!("External mod active ({}) · Imperio toasts Off", ext.name),
                     SUB,
                 )
             }

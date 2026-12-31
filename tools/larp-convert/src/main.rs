@@ -412,7 +412,7 @@ struct Pins {
     bink: Pin,
 }
 
-const HAL_SHA: &str = "66b97a85d0c9a94ba7425bc1725d70452f388ab5f7b114b9e2599e7c243782bb";
+const HAL_SHA: &str = "6261bd1be7bba96e2e9b38330fc9ac4d728f1fd4b5cd48ae0a5010224bc0907e";
 static CURRENT_PINS: Pins = Pins {
     readonly: Pin {
         bake_thunks: "5c83781aaea81cde93fb261321f08404ae5c058c8c1a3c062dac470977c904bd",
