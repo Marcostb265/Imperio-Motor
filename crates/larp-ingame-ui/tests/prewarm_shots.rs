@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use larp_ingame_ui::prewarm::boot_bar;
+use larp_ingame_ui::prewarm::{SCENE_FROM, boot_bar};
 use larp_ingame_ui::settings::{SettingId, Settings, value};
 use larp_ingame_ui::showcase::{RecordingHost, display_4k};
 use larp_ingame_ui::{OverlayShell, PrewarmLook, PrewarmReport};
@@ -74,6 +74,10 @@ fn save(name: &str, img: &Image) {
 
 const BOOT_SLATE: [u8; 3] = [0x35, 0x36, 0x43];
 
+fn assert_scene(px: &[(u32, u32)], name: &str) {
+    assert_eq!(bounds(px), (0, 0, W - 1, H - 1), "{name}: the scene covers the screen");
+}
+
 fn assert_centered(px: &[(u32, u32)], name: &str) {
     let (x0, y0, x1, y1) = bounds(px);
     let mid_x = (x0 + x1) as i64 / 2 - W as i64 / 2;
@@ -83,19 +87,25 @@ fn assert_centered(px: &[(u32, u32)], name: &str) {
 }
 
 #[test]
-fn the_boot_screen_sits_in_the_middle_of_the_slate_boot_backdrop() {
+fn the_boot_screen_draws_the_imperio_scene_over_the_whole_screen() {
     let backdrop = solid(BOOT_SLATE);
-    let bar = boot_bar(W as f32, H as f32);
     for (name, report) in [
         ("01_boot_compiling_97pct_1080p.png", PrewarmReport::active(58_565, 60_620, false, PrewarmLook::Boot)),
         ("02_boot_loading_42pct_1080p.png", PrewarmReport::active(25_460, 60_620, true, PrewarmLook::Boot)),
     ] {
         let img = shot(report, &backdrop);
         let px = changed(&img, &backdrop);
-        assert!(px.len() > 3000, "{name}: {} pixels", px.len());
-        assert_centered(&px, name);
-        assert!(px.iter().any(|&(_, y)| y as f32 > bar.bottom() + 4.0), "{name}: no readout under the bar");
+        assert_scene(&px, name);
         save(name, &img);
+    }
+}
+
+#[test]
+fn a_tiny_batch_never_covers_the_game() {
+    let backdrop = bright_scene();
+    for (made, of) in [(0, 1), (3, SCENE_FROM - 1)] {
+        let img = shot(PrewarmReport::active(made, of, false, PrewarmLook::Boot), &backdrop);
+        assert_centered(&changed(&img, &backdrop), "tiny batch");
     }
 }
 

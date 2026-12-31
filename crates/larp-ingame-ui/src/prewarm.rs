@@ -43,6 +43,22 @@ const PILL_GAP: f32 = 10.0;
 const PILL_BAR_W: f32 = 120.0;
 const PILL_BAR_H: f32 = 3.0;
 
+// Imperio loading screen (added 2026-12-31).
+/// Batches smaller than this keep the plain bar. The engine can report a
+/// last "0 / 1" that never advances, which must not cover the game.
+pub const SCENE_FROM: u64 = 10;
+/// Measured time before a remaining time is shown.
+const ETA_AFTER_S: f64 = 2.0;
+pub const SCENE_BAR_Y: f32 = 0.80;
+const BRAND: &str = "VICE IMPERIO";
+const CREDIT: &str = "Motor Imperio, baseado em Larp More Better (GPL-3.0)";
+const BRAND_TYPE: TypeToken = TypeToken { size: 104.0, line: 116.0, semibold: true };
+const CREDIT_TYPE: TypeToken = TypeToken { size: 13.0, line: 17.0, semibold: false };
+const SKY: [Rgba; 3] = [Rgba::hex(0x150B33), Rgba::hex(0x6A1F78), Rgba::hex(0xFF7A6B)];
+const SEA: [Rgba; 3] = [Rgba::hex(0x4A1560), Rgba::hex(0x230D45), Rgba::hex(0x0D0722)];
+const SUN: [Rgba; 3] = [Rgba::hex(0xFFE08A), Rgba::hex(0xFF9A62), Rgba::hex(0xFF4F93)];
+const SCENE_FILL: [Rgba; 3] = [Rgba::hex(0xFF4F93), Rgba::hex(0xFF7F72), Rgba::hex(0xFFC46B)];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrewarmLook {
     Boot,
@@ -143,6 +159,8 @@ pub struct Prewarm {
     fill_to: f32,
     fill_at: f64,
     titles: [Line<96>; 2],
+    batch_at: f64,
+    batch_made: u64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -154,6 +172,8 @@ pub struct PrewarmView {
     pub of: u64,
     pub fill: f32,
     pub title: Line<96>,
+    /// Seconds left in this batch, once there is a rate to tell it from.
+    pub left_s: Option<u64>,
     pub reduce_motion: bool,
 }
 
@@ -169,6 +189,8 @@ impl Prewarm {
             fill_to: 0.0,
             fill_at: t,
             titles: [upper(COMPILING), upper(LOADING)],
+            batch_at: t,
+            batch_made: 0,
         }
     }
 
@@ -239,8 +261,25 @@ impl Prewarm {
             self.fill_to = target;
             self.fill_at = t;
         }
+        if fresh
+            || report.of < self.latched.of
+            || report.made < self.latched.made
+            || report.loading_cache != self.latched.loading_cache
+        {
+            self.batch_at = t;
+            self.batch_made = report.made;
+        }
         self.latched = report;
         self.fade(1.0, t, instant);
+    }
+
+    /// The time left at this batch's average rate.
+    pub fn left_s(&self, t: f64) -> Option<u64> {
+        let (spent, made) = (t - self.batch_at, self.latched.made.saturating_sub(self.batch_made));
+        if spent < ETA_AFTER_S || made == 0 || self.latched.made >= self.latched.of {
+            return None;
+        }
+        Some(((self.latched.of - self.latched.made) as f64 * spent / made as f64).ceil() as u64)
     }
 
     pub fn idle(&self, t: f64) -> bool {
@@ -261,6 +300,7 @@ impl Prewarm {
             of: self.latched.of,
             fill: self.fill(t),
             title: self.titles[usize::from(self.latched.loading_cache)],
+            left_s: self.left_s(t),
             reduce_motion,
         })
     }
@@ -296,8 +336,61 @@ fn track_and_fill(p: &mut Painter, v: &PrewarmView, bar: Rect, radius: f32) {
     }
 }
 
+pub fn left_line(left_s: Option<u64>) -> Line<48> {
+    match left_s {
+        None => Line::new(),
+        Some(s) if s < 60 => Line::format(format_args!("Falta menos de 1 min")),
+        Some(s) => Line::format(format_args!("Faltam cerca de {} min", s.div_ceil(60))),
+    }
+}
+
+pub fn scene_bar(full_w: f32, full_h: f32) -> Rect {
+    let w = 760.0_f32.min(full_w - 2.0 * SIDE_MARGIN).max(1.0);
+    Rect::new((full_w - w) * 0.5, (full_h * SCENE_BAR_Y).round(), w, 10.0)
+}
+
+fn paint_scene(p: &mut Painter, v: &PrewarmView) {
+    let (fw, fh) = (p.full_w(), p.full_h());
+    let cx = fw * 0.5;
+    let horizon = (fh * 0.62).round();
+    p.set_opacity(v.level);
+    p.gradient(Rect::new(0.0, 0.0, fw, horizon + 1.0), SKY, 180.0, 0.0);
+    let sun = 460.0_f32.min(fw * 0.6);
+    p.push_clip(Rect::new(0.0, 0.0, fw, horizon));
+    p.gradient(Rect::new(cx - sun * 0.5, horizon - sun * 0.78, sun, sun), SUN, 180.0, sun * 0.5);
+    p.pop_clip();
+    p.gradient(Rect::new(0.0, horizon, fw, fh - horizon), SEA, 180.0, 0.0);
+    for i in 0..7 {
+        let k = i as f32;
+        let w = sun * (0.86 - k * 0.1);
+        let line = Rect::new(cx - w * 0.5, horizon + 8.0 + k * 13.0, w, 3.0);
+        p.rect(line, Rgba::hex(0xFF8A70).with_alpha(150 - i * 18), 1.5);
+    }
+    let brand = BRAND_TYPE;
+    let baseline = horizon - 96.0;
+    p.text_center(BRAND, cx + 3.0, baseline + 4.0, brand, Rgba::hex(0x1A0B33).with_alpha(190));
+    p.text_center(BRAND, cx, baseline, brand, Rgba::hex(0xFFFFFF));
+    let bar = scene_bar(fw, fh);
+    p.text_center(v.title.as_str(), cx, bar.y - 20.0, HEADING, HEADING_INK);
+    p.rect(bar, TRACK, 5.0);
+    let w = bar.w * v.fill.clamp(0.0, 1.0);
+    if w >= 1.0 {
+        p.gradient(Rect::new(bar.x, bar.y, w, bar.h), SCENE_FILL, 90.0, 5.0_f32.min(w * 0.5));
+    }
+    let readout = bar.bottom() + 26.0;
+    p.text(percent_line(v.made, v.of).as_str(), bar.x, readout, HEADING, HEADING_INK, true);
+    p.text_right(count_line(v.made, v.of).as_str(), bar.right(), readout, COUNT, COUNT_INK, true);
+    p.text_center(left_line(v.left_s).as_str(), cx, readout, COUNT, PERCENT_INK);
+    p.text_center(CREDIT, cx, fh - 28.0, CREDIT_TYPE, COUNT_INK);
+    p.set_opacity(1.0);
+}
+
 pub fn paint_boot(p: &mut Painter, v: &PrewarmView) {
     let (fw, fh) = (p.full_w(), p.full_h());
+    if v.of >= SCENE_FROM {
+        paint_scene(p, v);
+        return;
+    }
     p.measure(WARM, PERCENT, true);
     p.measure(WARM, COUNT, true);
     p.set_opacity(v.level);
@@ -445,6 +538,22 @@ mod tests {
         let v = p.view(1.0 + 3.0 * FADE_S, false).expect("banner");
         assert_eq!(v.look, PrewarmLook::Banner);
         assert_eq!(v.level, 1.0);
+    }
+
+    #[test]
+    fn the_remaining_time_waits_for_a_rate_and_starts_over_with_each_batch() {
+        let mut p = Prewarm::new(0.0);
+        p.set(boot(1_000, 7_000), 0.0, true);
+        assert_eq!(p.left_s(1.0), None);
+        p.set(boot(2_000, 7_000), 10.0, true);
+        assert_eq!(p.left_s(10.0), Some(50));
+        p.set(boot(0, 500), 11.0, true);
+        assert_eq!(p.left_s(20.0), None, "nothing made in the new batch yet");
+        p.set(boot(500, 500), 30.0, true);
+        assert_eq!(p.left_s(30.0), None);
+        assert_eq!(left_line(None).as_str(), "");
+        assert_eq!(left_line(Some(50)).as_str(), "Falta menos de 1 min");
+        assert_eq!(left_line(Some(61)).as_str(), "Faltam cerca de 2 min");
     }
 
     #[test]

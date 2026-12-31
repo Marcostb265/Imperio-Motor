@@ -945,6 +945,9 @@ fn the_overlay_draws_prewarm_only_when_it_can_and_falls_back_after_repeated_miss
     assert!(!prewarm_drawable(true, false, false, YES, PREWARM_MISSES_BEFORE_FALLBACK));
 }
 
+/// Every pixel `changed_outside_middle` looks at.
+const OUTSIDE_MIDDLE: usize = WIDTH as usize * (HEIGHT as usize * 35 / 100 + HEIGHT as usize - HEIGHT as usize * 65 / 100);
+
 fn changed_outside_middle(rig: &Rig, shown: &Image) -> usize {
     let (top, bottom) = (HEIGHT as usize * 35 / 100, HEIGHT as usize * 65 / 100);
     shown
@@ -1015,7 +1018,7 @@ fn a_second_boot_prewarm_after_the_hold_draws_the_boot_screen_with_the_hud_off_a
     assert!(drew, "the boot screen was not recorded");
     assert!(WANTED.load(std::sync::atomic::Ordering::Acquire), "the prewarm screen keeps the overlay awake");
     assert!(rig.changed(&shown) > 1000, "the boot screen changed {} pixels", rig.changed(&shown));
-    assert_eq!(changed_outside_middle(&rig, &shown), 0, "the boot screen stays centered");
+    assert_eq!(changed_outside_middle(&rig, &shown), OUTSIDE_MIDDLE, "the Imperio scene covers the screen");
     assert!(prewarm_presented() >= 1);
     let progress = std::fs::read_to_string(&file).expect("progress file");
     assert!(progress.contains("\"phase\":\"prewarm\"") && progress.contains("\"done\":12550"), "{progress}");
@@ -1025,7 +1028,7 @@ fn a_second_boot_prewarm_after_the_hold_draws_the_boot_screen_with_the_hud_off_a
         report_prewarm(PrewarmReport::active(made + step * 1_000, of, false, PrewarmLook::Boot));
         let (drew, shown) = rig.present();
         assert!(drew, "step {step}: progress stopped drawing");
-        assert_eq!(changed_outside_middle(&rig, &shown), 0);
+        assert_eq!(changed_outside_middle(&rig, &shown), OUTSIDE_MIDDLE);
         std::thread::sleep(Duration::from_millis(16));
     }
 
@@ -1058,7 +1061,7 @@ fn the_classic_style_still_draws_the_prewarm_screen_and_nothing_else() {
     let (drew, shown) = present_faded_in(&mut rig);
     assert!(drew, "the classic style hid the prewarm screen");
     assert!(rig.changed(&shown) > 1000);
-    assert_eq!(changed_outside_middle(&rig, &shown), 0, "only the centered screen draws, no HUD or hint");
+    assert_eq!(changed_outside_middle(&rig, &shown), OUTSIDE_MIDDLE, "the Imperio scene covers the screen");
     assert!(!usable(), "F10 still belongs to the full menu");
     end_prewarm();
     present_until_idle(&mut rig);

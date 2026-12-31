@@ -1,28 +1,36 @@
-# Larp More Better v0.9.1 — Hotfix
+# Motor Imperio
 
-General-purpose Windows x64 compatibility and translation runtime for Xbox Series (GDK) titles.
+Versão modificada do [Larp More Better](https://github.com/larp-more-better/larp-more-better) v0.9.1, usada pelo launcher [Imperio](https://github.com/Marcostb265/Vilocity).
 
-[Download for Windows x64](https://github.com/larp-more-better/larp-more-better/releases/download/v0.9.1/LarpMoreBetter-0.9.1.zip) | [Release notes](https://git.gtahub.st/larp-more-better/larp-more-better/releases/tag/v0.9.1) | [GitHub mirror](https://github.com/larp-more-better/larp-more-better/releases/tag/v0.9.1) | [GPL-3.0 corresponding source](https://git.gtahub.st/larp-more-better/larp-more-better/archive/v0.9.1.zip) | [Credits and build lineage](CREDITS.md)
+**Não é um motor feito de raiz nem um produto oficial do projeto Larp.** Quase todo o código é dos autores originais, indicados em [CREDITS.md](CREDITS.md) e [THIRD-PARTY.txt](packaging/frontier-launcher/THIRD-PARTY.txt). O README original está em [README-LARP.md](README-LARP.md).
 
-> **No proprietary title files or copyrighted game assets are included.** You must supply your own legally owned Xbox Series (GDK) title directory.
+## O que muda
 
-## Installation
+Um ecrã de carregamento novo, com percentagem, contagem e tempo que falta, e o nome Imperio no menu dentro do jogo e no título da janela. A lista completa está em [ALTERACOES-IMPERIO.md](ALTERACOES-IMPERIO.md).
 
-Extract the package to a new folder on an NTFS drive and open
-larp-launcher.exe. Native Setup opens when the game files are not ready yet.
-1. Select Choose Source Folder and pick the title files you legally own.
-2. Check the install folder and free space, then select Prepare to Play.
-   Setup creates larp.exe in the install folder.
-3. Let setup finish the texture packs, then press Play.
-Settings unlock once the game files are ready.
+## Instalar
 
+No Imperio, abre **Arranque > Motor > Mudar** e carrega em **Descarregar**. Precisas de ter o Larp 0.9.1 instalado. O Larp continua no PC e podes voltar a ele no mesmo menu.
 
-## Source
+Este projeto não inclui ficheiros do jogo. Tens de ter a tua própria cópia.
 
-The root workspace contains the runtime and shader baker. The desktop launcher is in [launcher](launcher/). The converter, texture baker, HAL and setup tools are in [tools](tools/). Run `git submodule update --init --recursive` before building the texture baker.
+Testado num PC com uma RTX 4060. Noutras placas gráficas ainda não foi testado.
 
-## Integrity and credits
+## Problemas
 
-`larp-frontier` is the base repository for `larp-more-better` and was built by [CuddlyBlanket](https://git.gtahub.st/cuddlyblanket/larp-frontier) under GPL-3.0-or-later. Additional v0.8.0 and v0.8.1 credits include **skodar** (NVIDIA Streamline Frame Generation), **Beer** (varied weather & raw reflection RR), **Vodka** (shader optimizations, fixes, KBM preset), **dualsense-ps5-compatibility / DualSense PS5 Parity / SAxense**, **RenoDX (`clshortfuse`)**, and community contributors (`alfredhermesthethird`, `EmanuelErnesto`, `plt-ops`, `Feroz`, `@Phantom`, `moistman7`, `clank`, `reium`, `dabiin`, `pawl`, `zecadinha`).
+Escreve nas [Issues do Imperio](https://github.com/Marcostb265/Vilocity/issues). Não incomodes o projeto Larp com problemas deste motor: confirma primeiro se também acontecem com o Larp original.
 
-See [LICENSE](LICENSE), [CREDITS.md](CREDITS.md) and [THIRD-PARTY.txt](packaging/frontier-launcher/THIRD-PARTY.txt).
+## Compilar
+
+Windows 64 bits, com o Rust indicado em `rust-toolchain.toml` e as ferramentas de C++ do Visual Studio:
+
+```powershell
+$env:RUSTFLAGS='-C target-cpu=x86-64-v3'
+cargo build --profile dist --locked --target x86_64-pc-windows-msvc -p larp --lib
+```
+
+O resultado é `larp_runtime.dll`. A versão publicada usa também `--remap-path-prefix`, só para não incluir os caminhos das pastas do PC onde foi compilada.
+
+## Licença
+
+GPL-3.0-or-later, a mesma do original. Ver [LICENSE](LICENSE).

@@ -419,7 +419,7 @@ pub fn row_scroll(focus_y: f32, rows: usize, view_h: f32) -> f32 {
 
 fn header(p: &mut Painter, v: &View, x: f32, right: f32) {
     p.text(
-        "LMB SETTINGS",
+        "IMPERIO",
         x,
         54.0,
         ty::OVERLINE,
@@ -2261,15 +2261,15 @@ fn achievements_tab(
         p.border(pill_r, faded(vd::STATUS_WARNING, 0.45), 1.0, vd::RADIUS_PILL, None);
         let note = match ach.settings.toasts {
             AchievementToastsMode::Auto => Line::<96>::format(format_args!(
-                "External mod active ({}) — LMB toasts paused (Auto)",
+                "External mod active ({}) — Imperio toasts paused (Auto)",
                 ach.external_mod.as_str()
             )),
             AchievementToastsMode::On => Line::<96>::format(format_args!(
-                "External mod active ({}) — LMB toasts forced On",
+                "External mod active ({}) — Imperio toasts forced On",
                 ach.external_mod.as_str()
             )),
             AchievementToastsMode::Off => Line::<96>::format(format_args!(
-                "External mod active ({}) — LMB toasts Off",
+                "External mod active ({}) — Imperio toasts Off",
                 ach.external_mod.as_str()
             )),
         };
@@ -3342,6 +3342,7 @@ mod tests {
         v.notice = 0.0;
         v.sheet = 0.0;
         v.prewarm = Some(PrewarmView {
+            left_s: None,
             t: 0.5,
             level: 1.0,
             look: PrewarmLook::Banner,
@@ -3360,6 +3361,7 @@ mod tests {
         assert_eq!(packet.slot_mask() & SLOT_TOP, 0, "shader toast OFF must suppress PrewarmLook::Banner");
 
         v.prewarm = Some(PrewarmView {
+            left_s: None,
             t: 0.5,
             level: 1.0,
             look: PrewarmLook::Boot,
