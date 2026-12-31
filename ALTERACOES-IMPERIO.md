@@ -21,7 +21,17 @@ O Motor Imperio não é um produto oficial do projeto Larp.
 - `README.md`: apresentação deste projeto. O original passou para `README-LARP.md`.
 - `crates/larp-gpu/src/overlay/ingame/tests.rs` e `crates/larp-ingame-ui/tests/prewarm_shots.rs`: testes do ecrã novo.
 
+## Alterações da versão 0.9.1-3 (31/12/2026)
+
+- `crates/larp-ui/src/pt.rs`: textos em português dos menus F9 e F10. As opções guardadas mantêm os nomes originais.
+- `crates/larp-ui/src/theme.rs`: cores do Imperio nos menus dentro do jogo.
+- `crates/larp-ui/src/views.rs`: os menus escrevem o texto traduzido.
+- `crates/larp-ingame-ui/src/paint.rs`: cabeçalho do Imperio no F10. O F9 mostra o cartão com gráfico, tempos e memória;
+  a opção clássica passa a ser a barra simples.
+- `crates/larp-ingame-ui/src/settings.rs`: a pesquisa do menu também encontra os nomes em português.
+- Testes atualizados para o novo desenho; `crates/larp-ingame-ui/tests/menu_shots.rs` desenha os menus sem o jogo.
+
 Os nomes internos (`larp_runtime`, variáveis `LARP_*`, `lmb.toml`) mantêm-se, porque o jogo convertido,
 as definições e a cache dependem deles.
 
-Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.2`.
+Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.3`.

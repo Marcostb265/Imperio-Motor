@@ -324,7 +324,7 @@ impl<'a> Painter<'a> {
 
     pub fn measure(&mut self, s: &str, token: TypeToken, tabular: bool) -> f32 {
         let px = self.text_px(token);
-        self.text.measure(s, weight(token), px, tabular) / self.s
+        self.text.measure(crate::pt::pt(s), weight(token), px, tabular) / self.s
     }
 
     pub fn text(
@@ -344,7 +344,7 @@ impl<'a> Painter<'a> {
         let mut error = None;
         let width = self
             .text
-            .layout(s, weight(token), px, tabular, ox, oy, |g| {
+            .layout(crate::pt::pt(s), weight(token), px, tabular, ox, oy, |g| {
                 let w = (g.uv[2] - g.uv[0]) as f32;
                 let h = (g.uv[3] - g.uv[1]) as f32;
                 let mut quad = q(
@@ -391,6 +391,7 @@ impl<'a> Painter<'a> {
         token: TypeToken,
         mut line: impl FnMut(&mut Self, &str, usize),
     ) -> usize {
+        let s = crate::pt::pt(s);
         let mut start = 0usize;
         let mut end = 0usize;
         let mut n = 0usize;

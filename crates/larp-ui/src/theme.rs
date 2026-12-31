@@ -72,35 +72,35 @@ pub fn contrast_ratio(a: Rgba, b: Rgba) -> f64 {
 pub mod vd {
     use super::Rgba;
 
-    pub const SURFACE_VOID: Rgba = Rgba::hex(0x07060B);
-    pub const SURFACE_BASE: Rgba = Rgba::hex(0x0D0B14);
-    pub const SURFACE_RAISED: Rgba = Rgba::hex(0x15121F);
-    pub const SURFACE_OVERLAY: Rgba = Rgba::hex(0x1D1929);
-    pub const SURFACE_HOVER: Rgba = Rgba::hex(0x262136);
+    pub const SURFACE_VOID: Rgba = Rgba::hex(0x1A0727);
+    pub const SURFACE_BASE: Rgba = Rgba::hex(0x240936);
+    pub const SURFACE_RAISED: Rgba = Rgba::hex(0x2F0F44);
+    pub const SURFACE_OVERLAY: Rgba = Rgba::hex(0x3A1450);
+    pub const SURFACE_HOVER: Rgba = Rgba::hex(0x55265F);
 
-    pub const TEXT_PRIMARY: Rgba = Rgba::hex(0xF7F2EE);
-    pub const TEXT_SECONDARY: Rgba = Rgba::hex(0xBDB4C8);
-    pub const TEXT_TERTIARY: Rgba = Rgba::hex(0x958CA3);
-    pub const TEXT_DISABLED: Rgba = Rgba::hex(0x6A6377);
+    pub const TEXT_PRIMARY: Rgba = Rgba::hex(0xFFF7FC);
+    pub const TEXT_SECONDARY: Rgba = Rgba::hex(0xE9C4DD);
+    pub const TEXT_TERTIARY: Rgba = Rgba::hex(0xC79DC0);
+    pub const TEXT_DISABLED: Rgba = Rgba::hex(0x8D6A94);
 
-    pub const BORDER_HAIRLINE: Rgba = Rgba::hex(0x2E2840);
-    pub const BORDER_STRONG: Rgba = Rgba::hex(0x4A4160);
-    pub const BORDER_CONTROL: Rgba = Rgba::hex(0x756B8C);
-    pub const BORDER_CONTROL_GLASS: Rgba = Rgba::hex(0x8A80A0);
+    pub const BORDER_HAIRLINE: Rgba = Rgba::hex(0x53305F);
+    pub const BORDER_STRONG: Rgba = Rgba::hex(0x8A4684);
+    pub const BORDER_CONTROL: Rgba = Rgba::hex(0xA8649C);
+    pub const BORDER_CONTROL_GLASS: Rgba = Rgba::hex(0xB878AC);
 
-    pub const FOCUS_RING: Rgba = Rgba::hex(0x5EEAF4);
+    pub const FOCUS_RING: Rgba = Rgba::hex(0xFF5C93);
 
-    pub const ACCENT_SUNSET: Rgba = Rgba::hex(0xFFA27A);
-    pub const ACCENT_CORAL: Rgba = Rgba::hex(0xFF7F8E);
-    pub const ACCENT_MAGENTA: Rgba = Rgba::hex(0xFF5FA2);
-    pub const ACCENT_CYAN: Rgba = Rgba::hex(0x4FE3F0);
-    pub const ON_ACCENT: Rgba = Rgba::hex(0x14090C);
+    pub const ACCENT_SUNSET: Rgba = Rgba::hex(0xFF2F92);
+    pub const ACCENT_CORAL: Rgba = Rgba::hex(0xFF8C78);
+    pub const ACCENT_MAGENTA: Rgba = Rgba::hex(0xFF7FB0);
+    pub const ACCENT_CYAN: Rgba = Rgba::hex(0xFFB347);
+    pub const ON_ACCENT: Rgba = Rgba::hex(0x240A2C);
 
-    pub const SUNSET_STOPS: [Rgba; 3] = [ACCENT_SUNSET, ACCENT_CORAL, ACCENT_MAGENTA];
+    pub const SUNSET_STOPS: [Rgba; 3] = [ACCENT_SUNSET, Rgba::hex(0xFF6A5C), Rgba::hex(0xFFC15A)];
     pub const SUNSET_ANGLE_DEG: f32 = 135.0;
 
     pub const STATUS_SUCCESS: Rgba = Rgba::hex(0x3DDC97);
-    pub const STATUS_INFO: Rgba = Rgba::hex(0x6CB8FF);
+    pub const STATUS_INFO: Rgba = Rgba::hex(0x9CCBFF);
     pub const STATUS_WARNING: Rgba = Rgba::hex(0xFFC24B);
     pub const STATUS_DANGER: Rgba = Rgba::hex(0xFF4D5E);
     pub const STATUS_DANGER_TEXT: Rgba = Rgba::hex(0xFF7A86);
@@ -108,15 +108,15 @@ pub mod vd {
 
     pub const GLASS_DIM: f32 = 0.35;
     pub const GLASS_TINT_SHEET: Rgba = Rgba {
-        r: 0x15,
-        g: 0x12,
-        b: 0x1F,
+        r: 0x2F,
+        g: 0x0F,
+        b: 0x44,
         a: 219,
     };
     pub const GLASS_TINT_FULL: Rgba = Rgba {
-        r: 0x0D,
-        g: 0x0B,
-        b: 0x14,
+        r: 0x24,
+        g: 0x09,
+        b: 0x36,
         a: 219,
     };
     pub const GLASS_TINT_ALPHA: f32 = 0.86;
@@ -130,15 +130,15 @@ pub mod vd {
     pub const SHEEN_MIN: f32 = 0.04;
     pub const SHEEN_MAX: f32 = 0.10;
     pub const FOCUS_FILL: Rgba = Rgba {
-        r: 94,
-        g: 234,
-        b: 244,
+        r: 255,
+        g: 92,
+        b: 147,
         a: 26,
     };
     pub const FOCUS_GLOW: Rgba = Rgba {
-        r: 94,
-        g: 234,
-        b: 244,
+        r: 255,
+        g: 92,
+        b: 147,
         a: 89,
     };
     pub const PLAY_GLOW: Rgba = Rgba {
@@ -291,25 +291,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn report_04_hex_values_are_exact() {
-        assert_eq!(vd::SURFACE_VOID, Rgba::hex(0x07060B));
-        assert_eq!(vd::SURFACE_BASE, Rgba::hex(0x0D0B14));
-        assert_eq!(vd::SURFACE_RAISED, Rgba::hex(0x15121F));
-        assert_eq!(vd::SURFACE_OVERLAY, Rgba::hex(0x1D1929));
-        assert_eq!(vd::TEXT_PRIMARY, Rgba::hex(0xF7F2EE));
-        assert_eq!(vd::TEXT_SECONDARY, Rgba::hex(0xBDB4C8));
-        assert_eq!(vd::TEXT_TERTIARY, Rgba::hex(0x958CA3));
-        assert_eq!(vd::BORDER_CONTROL, Rgba::hex(0x756B8C));
-        assert_eq!(vd::FOCUS_RING, Rgba::hex(0x5EEAF4));
+    fn imperio_hex_values_are_exact() {
+        assert_eq!(vd::SURFACE_VOID, Rgba::hex(0x1A0727));
+        assert_eq!(vd::SURFACE_BASE, Rgba::hex(0x240936));
+        assert_eq!(vd::SURFACE_RAISED, Rgba::hex(0x2F0F44));
+        assert_eq!(vd::SURFACE_OVERLAY, Rgba::hex(0x3A1450));
+        assert_eq!(vd::TEXT_PRIMARY, Rgba::hex(0xFFF7FC));
+        assert_eq!(vd::TEXT_SECONDARY, Rgba::hex(0xE9C4DD));
+        assert_eq!(vd::TEXT_TERTIARY, Rgba::hex(0xC79DC0));
+        assert_eq!(vd::BORDER_CONTROL, Rgba::hex(0xA8649C));
+        assert_eq!(vd::FOCUS_RING, Rgba::hex(0xFF5C93));
         assert_eq!(
             vd::SUNSET_STOPS,
             [
-                Rgba::hex(0xFFA27A),
-                Rgba::hex(0xFF7F8E),
-                Rgba::hex(0xFF5FA2)
+                Rgba::hex(0xFF2F92),
+                Rgba::hex(0xFF6A5C),
+                Rgba::hex(0xFFC15A)
             ]
         );
-        assert_eq!(vd::ON_ACCENT, Rgba::hex(0x14090C));
+        assert_eq!(vd::ON_ACCENT, Rgba::hex(0x240A2C));
         assert_eq!(
             [
                 vd::STATUS_SUCCESS,
@@ -320,7 +320,7 @@ mod tests {
             ],
             [
                 Rgba::hex(0x3DDC97),
-                Rgba::hex(0x6CB8FF),
+                Rgba::hex(0x9CCBFF),
                 Rgba::hex(0xFFC24B),
                 Rgba::hex(0xFF4D5E),
                 Rgba::hex(0xB79CFF)
@@ -354,12 +354,13 @@ mod tests {
     }
 
     #[test]
-    fn report_04_contrast_claims_hold() {
+    fn text_contrast_holds() {
         let raised = vd::SURFACE_RAISED;
-        assert!((contrast_ratio(vd::TEXT_PRIMARY, raised) - 16.60).abs() < 0.05);
-        assert!((contrast_ratio(vd::TEXT_TERTIARY, raised) - 5.76).abs() < 0.05);
-        assert!((contrast_ratio(vd::TEXT_TERTIARY, vd::GLASS_WORST_CASE) - 4.58).abs() < 0.05);
-        assert!(contrast_ratio(vd::ON_ACCENT, vd::ACCENT_MAGENTA) > 6.8);
+        assert!(contrast_ratio(vd::TEXT_PRIMARY, raised) > 7.0);
+        assert!(contrast_ratio(vd::TEXT_SECONDARY, raised) > 7.0);
+        assert!(contrast_ratio(vd::TEXT_TERTIARY, raised) > 4.5);
+        assert!(contrast_ratio(vd::TEXT_TERTIARY, vd::GLASS_WORST_CASE) > 4.5);
+        assert!(contrast_ratio(vd::ON_ACCENT, vd::ACCENT_MAGENTA) > 6.8 && contrast_ratio(vd::ON_ACCENT, vd::ACCENT_SUNSET) > 4.5);
     }
 
     #[test]

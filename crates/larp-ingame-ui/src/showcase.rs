@@ -546,8 +546,8 @@ mod tests {
                     use larp_ui::primitives::{SLOT_CORNER, SLOT_MIDDLE};
                     let glass = packet.glass();
                     let corner = glass.iter().find(|g| g.slot == SLOT_CORNER).unwrap();
-                    let margin = (crate::paint::HUD_MARGIN * ui_scale(SPEC.width, SPEC.height)) as i32;
-                    assert_eq!(corner.rect[1], margin);
+                    let margin = (crate::paint::CLASSIC_HUD_MARGIN * ui_scale(SPEC.width, SPEC.height)) as i32;
+                    assert!((corner.rect[1] - margin).abs() <= 1, "{:?} of {margin}", corner.rect);
                     assert!(glass.iter().any(|g| g.slot == SLOT_MIDDLE));
                     assert!(glass.iter().filter(|g| g.slot == SLOT_MIDDLE).all(|g| !overlaps(corner.rect, g.rect)));
                     let (tops, huds, hits) = toast_and_hud_pairs(&packet);

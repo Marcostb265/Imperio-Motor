@@ -4,6 +4,7 @@ pub mod contrast;
 pub mod hits;
 pub mod motion;
 pub mod primitives;
+pub mod pt;
 pub mod raster;
 pub mod resolve;
 pub mod shade;

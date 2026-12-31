@@ -91,6 +91,13 @@ fn steady_state_frames_never_allocate_in_any_showcase_state() {
             shell.build(&mut packet, &mut text, spec, rev).unwrap();
         }
         let samples = gameplay_samples();
+        // A digit drawn for the first time at a size is rasterized once: every digit first.
+        for s in &samples {
+            t += 1.0 / 120.0;
+            shell.push_frame_sample(*s);
+            shell.tick(t, &mut host);
+            shell.build(&mut packet, &mut text, spec, 50).unwrap();
+        }
         let n = allocations(|| {
             for (rev, s) in samples.iter().take(240).enumerate() {
                 t += 1.0 / 120.0;

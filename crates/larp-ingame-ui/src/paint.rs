@@ -1,5 +1,6 @@
 use larp_ui::hits::Part;
 use larp_ui::primitives::{Rect, SLOT_CORNER, SLOT_MIDDLE, SLOT_TOP, Shape};
+use larp_ui::pt::pt;
 use larp_ui::theme::{Rgba, TypeToken, ty, vd};
 use larp_ui::views::{Painter, SHEET_MAX_W, SHEET_MIN_W};
 
@@ -25,10 +26,11 @@ pub const ACH_ROW_H: f32 = 64.0;
 pub const ROWS_TOP: f32 = 192.0;
 pub const HUD_MARGIN: f32 = 4.0;
 pub const HUD_COMPACT_H: f32 = 25.0;
-const CLASSIC_HUD_MARGIN: f32 = 28.0;
+pub const CLASSIC_HUD_MARGIN: f32 = 28.0;
 const CLASSIC_HUD_COMPACT_H: f32 = 44.0;
 const CLASSIC_HUD_EXPANDED_W: f32 = 420.0;
-const CLASSIC_HUD_EXPANDED_H: f32 = 366.0;
+const CARD_HEAD_H: f32 = 34.0;
+const CLASSIC_HUD_EXPANDED_H: f32 = 366.0 + CARD_HEAD_H;
 const CLASSIC_SPEC_H: f32 = 24.0;
 const CLASSIC_SPEC_GAP: f32 = 6.0;
 const SPARK_MS_RANGE: f32 = 25.0;
@@ -59,7 +61,7 @@ const PILL_PLATE: f32 = 0.9;
 const PILL_TINT: f32 = 0.063;
 pub const BOX_FRACTION: f32 = 0.30;
 pub const BOX_MARGIN: f32 = 24.0;
-pub const OBSIDIAN: Rgba = vd::SURFACE_VOID.with_alpha(224);
+pub const OBSIDIAN: Rgba = vd::SURFACE_VOID.with_alpha(236);
 
 pub fn box_width(full_w: f32) -> f32 {
     (full_w * BOX_FRACTION)
@@ -124,11 +126,11 @@ pub fn hint_text(settings: &Settings) -> Line<64> {
 
 pub fn restart_banner_lines(n: u32) -> (Line<64>, &'static str) {
     let head = if n == 1 {
-        Line::format(format_args!("1 setting needs a game restart to apply"))
+        Line::format(format_args!("1 alteração precisa de reiniciar o jogo"))
     } else {
-        Line::format(format_args!("{n} settings need a game restart to apply"))
+        Line::format(format_args!("{n} alterações precisam de reiniciar o jogo"))
     };
-    (head, "Keep playing or Restart later")
+    (head, "Continua a jogar ou Reinicia mais tarde")
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -293,7 +295,7 @@ fn sheet(p: &mut Painter, v: &View, achievements: Option<&AchievementsSnapshot>)
     });
     let radius = vd::RADIUS_L * 1.4;
     p.glass(sheet, OBSIDIAN, [radius; 4], 0.08);
-    p.border(sheet, vd::BORDER_HAIRLINE, 1.0, radius, None);
+    p.border(sheet, faded(vd::FOCUS_RING, 0.6), 1.0, radius, None);
     p.gradient(
         Rect::new(sheet.x, sheet.y + radius, 1.0, sheet.h * 0.6),
         [faded(WHITE, 0.30), faded(WHITE, 0.10), faded(WHITE, 0.0)],
@@ -417,20 +419,22 @@ pub fn row_scroll(focus_y: f32, rows: usize, view_h: f32) -> f32 {
     (focus_y + ROW_H - 6.0 - view_h).clamp(0.0, max)
 }
 
+/// The name with the key that opens the panel, as in the Imperio launcher.
+fn brand(p: &mut Painter, key: &str, x: f32, baseline: f32) {
+    let w = p.text("IMPERIO", x, baseline, ty::LABEL, vd::TEXT_PRIMARY, false);
+    let kw = p.measure(key, ty::OVERLINE, false) + 16.0;
+    let pill = Rect::new(x + w + 9.0, baseline - 15.0, kw, 20.0);
+    p.gradient(pill, vd::SUNSET_STOPS, 90.0, vd::RADIUS_PILL);
+    p.text(key, pill.x + 8.0, baseline, ty::OVERLINE, vd::ON_ACCENT, false);
+}
+
 fn header(p: &mut Painter, v: &View, x: f32, right: f32) {
-    p.text(
-        "IMPERIO",
-        x,
-        54.0,
-        ty::OVERLINE,
-        vd::ACCENT_CYAN,
-        false,
-    );
+    brand(p, "F10", x, 53.0);
     let peek_hint = "Hold Space / Start to peek";
     let hint_left = right - p.measure(peek_hint, ty::CAPTION, false);
     p.text(peek_hint, hint_left, 48.0, ty::CAPTION, vd::TEXT_SECONDARY, false);
     let search = (v.searching || !v.query.as_str().is_empty())
-        .then(|| Line::<48>::format(format_args!("Search: {}{}", v.query.as_str(), if v.searching { "_" } else { "" })));
+        .then(|| Line::<48>::format(format_args!("Procurar: {}{}", v.query.as_str(), if v.searching { "_" } else { "" })));
     let heading = match &search {
         Some(line) => line.as_str(),
         None => v.tab.label(),
@@ -489,7 +493,7 @@ fn header(p: &mut Painter, v: &View, x: f32, right: f32) {
 }
 
 fn display_line(d: &DisplayInfo, long: bool) -> Line<96> {
-    let sync = if d.vrr { "VRR" } else { "Fixed" };
+    let sync = if d.vrr { "VRR" } else { "fixos" };
     match (long, d.hdr) {
         (false, _) => Line::format(format_args!(
             "{} × {} · {} Hz",
@@ -850,9 +854,9 @@ fn conflict_card(p: &mut Painter, v: &View, r: Rect) {
     };
     let blocked = matches!(status, Status::Blocked { .. });
     let (tone, text_tone, verb) = if blocked {
-        (vd::STATUS_DANGER, vd::STATUS_DANGER_TEXT, "blocked")
+        (vd::STATUS_DANGER, vd::STATUS_DANGER_TEXT, "bloqueado")
     } else {
-        (vd::STATUS_WARNING, vd::STATUS_WARNING, "adjusted")
+        (vd::STATUS_WARNING, vd::STATUS_WARNING, "ajustado")
     };
     p.rect(r, faded(vd::SURFACE_VOID, 0.55), vd::RADIUS_M);
     p.rect(r, faded(tone, 0.10), vd::RADIUS_M);
@@ -860,9 +864,9 @@ fn conflict_card(p: &mut Painter, v: &View, r: Rect) {
     octagon(p, r.x + 18.0, r.y + 30.0, 24.0);
     let more = v.truth.count().saturating_sub(1);
     let title: Line<80> = if more > 0 {
-        Line::format(format_args!("{} {verb} · +{more} more", feature.title()))
+        Line::format(format_args!("{} {verb} · mais {more}", pt(feature.title())))
     } else {
-        Line::format(format_args!("{} {verb}", feature.title()))
+        Line::format(format_args!("{} {verb}", pt(feature.title())))
     };
     p.text(
         title.as_str(),
@@ -942,7 +946,7 @@ fn restart_banner(p: &mut Painter, v: &View, r: Rect) {
         vd::TEXT_PRIMARY,
         false,
     );
-    let (lead, link) = tail.split_at(tail.len() - "Restart later".len());
+    let (lead, link) = tail.split_at(tail.len() - "Reinicia mais tarde".len());
     let lw = p.text(lead, x, r.y + 58.0, ty::CAPTION, vd::TEXT_SECONDARY, false);
     let lx = x + lw;
     let kw = p.text(link, lx, r.y + 58.0, ty::CAPTION, vd::ACCENT_CYAN, false);
@@ -1320,8 +1324,9 @@ fn health_color(fps: f32) -> Rgba {
     }
 }
 
-fn is_classic_hud(v: &View) -> bool {
-    v.settings.get(SettingId::PerfOverlayStyle) == value::PERF_STYLE_CLASSIC
+/// The Imperio card is the default; the classic option is the one-line bar.
+fn is_card_hud(v: &View) -> bool {
+    v.settings.get(SettingId::PerfOverlayStyle) != value::PERF_STYLE_CLASSIC
 }
 
 fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
@@ -1336,7 +1341,7 @@ fn lerp_rect(a: Rect, b: Rect, t: f32) -> Rect {
 fn classic_rate_line(v: &View) -> Line<64> {
     if let Some((raw, presented)) = base_and_output_fps(&v.stats, &v.status) {
         Line::format(format_args!(
-            "{raw:.0}->{presented:.0} FPS · {:.1} ms",
+            "{raw:.0} → {presented:.0} FPS · {:.1} ms",
             v.stats.frame_ms
         ))
     } else {
@@ -1346,7 +1351,7 @@ fn classic_rate_line(v: &View) -> Line<64> {
 
 fn classic_fps(v: &View) -> Line<32> {
     if let Some((raw, presented)) = base_and_output_fps(&v.stats, &v.status) {
-        Line::format(format_args!("{raw:.0}->{presented:.0}"))
+        Line::format(format_args!("{raw:.0} → {presented:.0}"))
     } else if v.stats.samples == 0 {
         Line::format(format_args!("--"))
     } else {
@@ -1423,6 +1428,7 @@ fn classic_hud(p: &mut Painter, v: &View) {
     let radius = lerp(CLASSIC_HUD_COMPACT_H * 0.5, vd::RADIUS_L, morph);
     p.set_opacity(vis);
     p.glass(r, vd::GLASS_TINT_FULL, [radius; 4], vd::SHEEN_MAX);
+    p.border(r, faded(vd::FOCUS_RING, 0.6), 1.0, radius, None);
     sheen_line(
         p,
         Rect::new(r.x + radius, r.y, (r.w - radius * 2.0).max(0.0), 1.0),
@@ -1488,6 +1494,8 @@ fn frame_time(ms: Option<f32>) -> Line<16> {
 fn classic_expanded_hud(p: &mut Painter, v: &View, r: Rect, c: &Chips) {
     let x = r.x + 20.0;
     let inner = r.w - 40.0;
+    brand(p, "F9", x, r.y + 30.0);
+    let r = Rect::new(r.x, r.y + CARD_HEAD_H, r.w, r.h - CARD_HEAD_H);
     let s = &v.stats;
     let fps = classic_fps(v);
     let fw = p.text(
@@ -1521,7 +1529,7 @@ fn classic_expanded_hud(p: &mut Painter, v: &View, r: Rect, c: &Chips) {
     sparkline(p, v, g);
 
     let low = if s.low1_fps > 0.0 {
-        Line::format(format_args!("{:.0} fps", s.low1_fps))
+        Line::format(format_args!("{:.0} FPS", s.low1_fps))
     } else {
         Line::format(format_args!("-"))
     };
@@ -1574,7 +1582,7 @@ fn classic_expanded_hud(p: &mut Painter, v: &View, r: Rect, c: &Chips) {
     } else if frac > VRAM_AMBER {
         vd::STATUS_WARNING
     } else {
-        vd::STATUS_INFO
+        vd::FOCUS_RING
     };
     p.rect(
         Rect::new(bar.x, bar.y, bar.w * frac, bar.h),
@@ -1584,9 +1592,9 @@ fn classic_expanded_hud(p: &mut Painter, v: &View, r: Rect, c: &Chips) {
 
     if st.commit_gb.is_finite() && st.commit_gb > 0.0 {
         let memory: Line<64> = if st.ram_used_gb.is_finite() && st.ram_used_gb > 0.0 {
-            Line::format(format_args!("RAM {:.1} GB  |  Commit {:.1} GB", st.ram_used_gb, st.commit_gb))
+            Line::format(format_args!("RAM {:.1} GB  ·  Reservada {:.1} GB", st.ram_used_gb, st.commit_gb))
         } else {
-            Line::format(format_args!("Commit {:.1} GB", st.commit_gb))
+            Line::format(format_args!("Memória reservada {:.1} GB", st.commit_gb))
         };
         p.text(memory.as_str(), x, r.y + 315.0, ty::CAPTION, vd::TEXT_SECONDARY, false);
     }
@@ -1672,7 +1680,7 @@ fn hud_footprint(p: &mut Painter, v: &View) -> Option<Rect> {
     if v.hud_vis <= VISIBLE {
         return None;
     }
-    if is_classic_hud(v) {
+    if is_card_hud(v) {
         return Some(classic_hud_footprint(p, v));
     }
     let rate = rate_line_with_status(&v.stats, &v.status);
@@ -1682,7 +1690,7 @@ fn hud_footprint(p: &mut Painter, v: &View) -> Option<Rect> {
 }
 
 fn hud(p: &mut Painter, v: &View) {
-    if is_classic_hud(v) {
+    if is_card_hud(v) {
         classic_hud(p, v);
         return;
     }
@@ -1721,11 +1729,11 @@ pub fn fg_line(st: &PerfStatus) -> (Line<96>, bool) {
     let name = if st.fg_name.is_empty() { "FG" } else { st.fg_name };
     let mut cap: Line<32> = Line::new();
     if st.reflex_cap_fps > 0 {
-        cap = Line::format(format_args!(" · Reflex {} fps cap", st.reflex_cap_fps));
+        cap = Line::format(format_args!(" · limite de {} FPS", st.reflex_cap_fps));
     }
     match st.fg {
         FgHealth::Off => (
-            Line::format(format_args!("Frame generation off{}", cap.as_str())),
+            Line::format(format_args!("Geração de imagens desligada{}", cap.as_str())),
             false,
         ),
         FgHealth::Active => (
@@ -1734,14 +1742,14 @@ pub fn fg_line(st: &PerfStatus) -> (Line<96>, bool) {
         ),
         FgHealth::Paused => (
             Line::format(format_args!(
-                "{name} {}× paused{}",
+                "{name} {}× em pausa{}",
                 st.fg_factor,
                 cap.as_str()
             )),
             true,
         ),
         FgHealth::Fallback => (
-            Line::format(format_args!("{name} fell back to 1×{}", cap.as_str())),
+            Line::format(format_args!("{name} passou a 1×{}", cap.as_str())),
             true,
         ),
     }
@@ -1825,47 +1833,47 @@ fn notice_message(
 ) -> Line<224> {
     match (kind, first_fixed, fixed_len) {
         (ToastKind::Screenshot(ScreenshotNotice::Saved(path)), _, _) =>
-            Line::format(format_args!("Screenshot saved to {}", path.as_str())),
+            Line::format(format_args!("Imagem guardada em {}", path.as_str())),
         (ToastKind::Screenshot(ScreenshotNotice::Failed(error)), _, _) =>
-            Line::format(format_args!("Couldn't save screenshot: {}", error.as_str())),
+            Line::format(format_args!("Não foi possível guardar a imagem: {}", error.as_str())),
         (ToastKind::StorageWarning, _, _) => Line::format(format_args!(
-            "Slow storage. Move the title to an internal NVMe SSD to reduce texture pop-in."
+            "Disco lento. Põe o jogo num SSD NVMe interno, para as texturas aparecerem mais cedo."
         )),
         (ToastKind::FgCameraWarning, _, _) => {
-            Line::format(format_args!("Warning: Projection may blur the road behind cars"))
+            Line::format(format_args!("Atenção: Projeção pode desfocar a estrada atrás dos carros"))
         }
         (ToastKind::SettingSaved(SettingId::FrameGen, When::Start), _, _) =>
-            Line::format(format_args!("Saved — restart the game to start Streamline Frame Generation")),
-        (ToastKind::SettingSaved(_, When::Start), _, _) => Line::format(format_args!("Saved — restart to apply")),
-        (ToastKind::SettingSaved(_, When::Reset), _, _) => Line::format(format_args!("Saved — applies at the next frame reset")),
-        (ToastKind::SettingSaved(_, When::Now), _, _) => Line::format(format_args!("Applied live")),
-        (ToastKind::Undone, _, _) => Line::format(format_args!("Auto-Fix undone")),
-        (ToastKind::BundleCapturing, _, _) => Line::format(format_args!("Capturing bug bundle...")),
-        (ToastKind::PresetExported(name), _, _) => Line::format(format_args!("Preset exported to presets\\{}", name.as_str())),
-        (ToastKind::ExportFailed, _, _) => Line::format(format_args!("Couldn't export the preset")),
+            Line::format(format_args!("Guardado. Reinicia o jogo para ligar o Streamline")),
+        (ToastKind::SettingSaved(_, When::Start), _, _) => Line::format(format_args!("Guardado. Aplica ao reiniciar o jogo")),
+        (ToastKind::SettingSaved(_, When::Reset), _, _) => Line::format(format_args!("Guardado e aplicado")),
+        (ToastKind::SettingSaved(_, When::Now), _, _) => Line::format(format_args!("Aplicado")),
+        (ToastKind::Undone, _, _) => Line::format(format_args!("Correção anulada")),
+        (ToastKind::BundleCapturing, _, _) => Line::format(format_args!("A criar o relatório…")),
+        (ToastKind::PresetExported(name), _, _) => Line::format(format_args!("Perfil exportado para presets\\{}", name.as_str())),
+        (ToastKind::ExportFailed, _, _) => Line::format(format_args!("Não foi possível exportar o perfil")),
         (ToastKind::Bundle(n), _, _) if n.is_saved() && n.in_default_folder() => {
-            Line::format(format_args!("Saved {}\\{} — Saved locally, nothing is uploaded automatically.", bundle::FOLDER, n.name()))
+            Line::format(format_args!("Guardado em {}\\{}. Fica só no teu PC.", bundle::FOLDER, n.name()))
         }
         (ToastKind::Bundle(n), _, _) if n.is_saved() => {
-            Line::format(format_args!("Saved {} — Saved locally, nothing is uploaded automatically.", n.name()))
+            Line::format(format_args!("Guardado em {}. Fica só no teu PC.", n.name()))
         }
-        (ToastKind::Bundle(_), _, _) => Line::format(format_args!("Couldn't save the bug bundle")),
+        (ToastKind::Bundle(_), _, _) => Line::format(format_args!("Não foi possível guardar o relatório")),
         (ToastKind::Achievement(n), _, _) => Line::format(format_args!("{}", n.title.as_str())),
         (ToastKind::ApplyFailed(id), _, _) => Line::format(format_args!(
-            "Couldn't change {}, kept {}",
-            id.spec().label,
-            settings.label(id)
+            "Não foi possível mudar {}. Ficou {}",
+            pt(id.spec().label),
+            pt(settings.label(id))
         )),
         (ToastKind::SaveFailed(id), _, _) => Line::format(format_args!(
-            "{} changed but couldn't be saved",
-            id.spec().label
+            "{} mudou, mas não ficou guardado",
+            pt(id.spec().label)
         )),
         (_, Some((id, _, new)), 1) => Line::format(format_args!(
-            "Auto-Fix: {} turned {}",
-            id.spec().label,
-            id.spec().options.get(new as usize).copied().unwrap_or("")
+            "Corrigido: {} passou a {}",
+            pt(id.spec().label),
+            pt(id.spec().options.get(new as usize).copied().unwrap_or(""))
         )),
-        (_, _, n) => Line::format(format_args!("Auto-Fix changed {n} settings")),
+        (_, _, n) => Line::format(format_args!("A correção mudou {n} definições")),
     }
 }
 
@@ -2226,7 +2234,7 @@ fn achievements_tab(
     p.border(summary_r, vd::BORDER_HAIRLINE, 1.0, vd::RADIUS_M, None);
 
     let count_line = Line::<48>::format(format_args!(
-        "{} / {} Unlocked",
+        "{} / {} desbloqueadas",
         ach.unlocked_base, ach.total_base
     ));
     let gs_line = Line::<48>::format(format_args!(
@@ -2261,15 +2269,15 @@ fn achievements_tab(
         p.border(pill_r, faded(vd::STATUS_WARNING, 0.45), 1.0, vd::RADIUS_PILL, None);
         let note = match ach.settings.toasts {
             AchievementToastsMode::Auto => Line::<96>::format(format_args!(
-                "External mod active ({}) — Imperio toasts paused (Auto)",
+                "Mod externo ativo ({}): avisos do Imperio em pausa",
                 ach.external_mod.as_str()
             )),
             AchievementToastsMode::On => Line::<96>::format(format_args!(
-                "External mod active ({}) — Imperio toasts forced On",
+                "Mod externo ativo ({}): avisos do Imperio ligados",
                 ach.external_mod.as_str()
             )),
             AchievementToastsMode::Off => Line::<96>::format(format_args!(
-                "External mod active ({}) — Imperio toasts Off",
+                "Mod externo ativo ({}): avisos do Imperio desligados",
                 ach.external_mod.as_str()
             )),
         };
@@ -2314,7 +2322,7 @@ fn achievements_tab(
         };
         p.rect(cr, bg, vd::RADIUS_PILL);
         p.border(cr, border, 1.0, vd::RADIUS_PILL, None);
-        let lbl = Line::<32>::format(format_args!("{} ({cnt})", filt.label()));
+        let lbl = Line::<32>::format(format_args!("{} ({cnt})", pt(filt.label())));
         p.text_center(
             lbl.as_str(),
             cr.x + cr.w * 0.5,
@@ -2663,9 +2671,9 @@ mod tests {
     #[test]
     fn a_saved_choice_reports_the_actual_apply_timing() {
         let message = |id, when| notice_message(ToastKind::SettingSaved(id, when), None, 0, &Settings::defaults());
-        assert_eq!(message(SettingId::Vsync, When::Now).as_str(), "Applied live");
-        assert_eq!(message(SettingId::Hdr, When::Start).as_str(), "Saved — restart to apply");
-        assert!(message(SettingId::FrameGen, When::Start).as_str().contains("restart the game to start Streamline"));
+        assert_eq!(message(SettingId::Vsync, When::Now).as_str(), "Aplicado");
+        assert_eq!(message(SettingId::Hdr, When::Start).as_str(), "Guardado. Aplica ao reiniciar o jogo");
+        assert!(message(SettingId::FrameGen, When::Start).as_str().contains("Reinicia o jogo para ligar o Streamline"));
     }
 
     #[test]
@@ -2685,11 +2693,11 @@ mod tests {
         let (head, tail) = restart_banner_lines(2);
         assert_eq!(
             format!("{} — {tail}", head.as_str()),
-            "2 settings need a game restart to apply — Keep playing or Restart later"
+            "2 alterações precisam de reiniciar o jogo — Continua a jogar ou Reinicia mais tarde"
         );
         assert_eq!(
             restart_banner_lines(1).0.as_str(),
-            "1 setting needs a game restart to apply"
+            "1 alteração precisa de reiniciar o jogo"
         );
     }
 
@@ -2703,7 +2711,7 @@ mod tests {
             ..PerfStatus::default()
         };
         let (l, warn) = fg_line(&st);
-        assert_eq!(l.as_str(), "Skodar 2× · Reflex 118 fps cap");
+        assert_eq!(l.as_str(), "Skodar 2× · limite de 118 FPS");
         assert!(!warn);
         let (uncapped, uncapped_warn) = fg_line(&PerfStatus { reflex_cap_fps: 0, ..st });
         assert_eq!((uncapped.as_str(), uncapped_warn), ("Skodar 2×", false));
@@ -2739,8 +2747,8 @@ mod tests {
     }
 
     #[test]
-    fn the_box_is_obsidian_glass_at_088_and_its_text_reads_over_a_white_scene() {
-        assert_eq!(OBSIDIAN.a, (0.88f32 * 255.0).round() as u8);
+    fn the_box_is_dark_glass_at_0925_and_its_text_reads_over_a_white_scene() {
+        assert_eq!(OBSIDIAN.a, (0.925f32 * 255.0).round() as u8);
         let worst = over(OBSIDIAN, WHITE);
         let card = over(faded(vd::SURFACE_BASE, 0.85), worst);
         for bg in [worst, card] {
@@ -2826,7 +2834,7 @@ mod tests {
         use larp_ui::primitives::{FramePacket, OutputSpec};
         use larp_ui::text::TextSystem;
 
-        let boot = Settings::defaults().with(SettingId::PerfHud, value::HUD_EXPANDED);
+        let boot = Settings::defaults().with(SettingId::PerfHud, value::HUD_EXPANDED).with(SettingId::PerfOverlayStyle, value::PERF_STYLE_CLASSIC);
         let mut v = OverlayShell::new(boot, display_4k(), 0.0).view();
         v.hud_vis = 1.0;
         v.hud_morph = 1.0;
@@ -2954,7 +2962,7 @@ mod tests {
 
         let projection = Settings::defaults().with(SettingId::FgCamera, value::FG_CAMERA_PROJECTION);
         let message = notice_message(ToastKind::FgCameraWarning, None, 0, &projection);
-        assert_eq!(message.as_str(), "Warning: Projection may blur the road behind cars");
+        assert_eq!(message.as_str(), "Atenção: Projeção pode desfocar a estrada atrás dos carros");
 
         let mut packet = FramePacket::with_capacity();
         let mut text = TextSystem::new();
@@ -3107,7 +3115,7 @@ mod tests {
             &Settings::defaults(),
         );
         assert!(msg.as_str().contains("bug-repro-20261216.zip"), "got: {}", msg.as_str());
-        assert!(msg.as_str().contains("nothing is uploaded automatically"), "got: {}", msg.as_str());
+        assert!(msg.as_str().contains("Fica só no teu PC"), "got: {}", msg.as_str());
     }
 
     #[test]
@@ -3119,7 +3127,7 @@ mod tests {
         use larp_ui::text::TextSystem;
 
         let settings =
-            Settings::defaults().with(SettingId::PerfOverlayStyle, value::PERF_STYLE_CLASSIC);
+            Settings::defaults().with(SettingId::PerfOverlayStyle, value::PERF_STYLE_MODERN);
         let mut v = OverlayShell::new(settings, display_4k(), 0.0).view();
         v.hud_vis = 1.0;
         v.hud_morph = 0.0;
@@ -3138,8 +3146,8 @@ mod tests {
         v.spark = [10.4; SPARK_FRAMES];
         v.spark[SPARK_FRAMES - 3] = 21.0;
         v.spark_n = SPARK_FRAMES;
-        assert_eq!(classic_rate_line(&v).as_str(), "48->96 FPS · 10.4 ms");
-        assert_eq!(classic_fps(&v).as_str(), "48->96");
+        assert_eq!(classic_rate_line(&v).as_str(), "48 → 96 FPS · 10.4 ms");
+        assert_eq!(classic_fps(&v).as_str(), "48 → 96");
 
         let mut packet = FramePacket::with_capacity();
         let mut text = TextSystem::new();
@@ -3182,7 +3190,7 @@ mod tests {
         packet.reset(OutputSpec::new(1920, 1080, 1), 2);
         let mut p = Painter::new(&mut packet, &mut text);
         let card = hud_footprint(&mut p, &v).unwrap();
-        assert_eq!((card.w, card.h), (420.0, 366.0));
+        assert_eq!((card.w, card.h), (CLASSIC_HUD_EXPANDED_W, CLASSIC_HUD_EXPANDED_H));
         assert!(p.measure(classic_fps(&v).as_str(), ty::TITLE_L, true) < card.w - 150.0);
         p.begin_slot(SLOT_CORNER);
         hud(&mut p, &v);
@@ -3287,7 +3295,9 @@ mod tests {
         let mut text = TextSystem::new();
         for (width, height) in [(1920, 1080), (2560, 1440), (3840, 2160)] {
             let display = DisplayInfo { width, height, ..display_4k() };
-            let boot = Settings::defaults().with(SettingId::PerfHud, value::HUD_COMPACT);
+            let boot = Settings::defaults()
+                .with(SettingId::PerfHud, value::HUD_COMPACT)
+                .with(SettingId::PerfOverlayStyle, value::PERF_STYLE_CLASSIC);
             let mut v = OverlayShell::new(boot, display, 0.0).view();
             v.hud_vis = 1.0;
             v.hud_morph = 0.0;
@@ -3321,6 +3331,7 @@ mod tests {
         let display = DisplayInfo { width: 1920, height: 1080, ..display_4k() };
         let boot_cfg = Settings::defaults()
             .with(SettingId::PerfHud, value::HUD_COMPACT)
+            .with(SettingId::PerfOverlayStyle, value::PERF_STYLE_CLASSIC)
             .with(SettingId::ShaderToast, value::OFF);
         let mut v = OverlayShell::new(boot_cfg, display, 0.0).view();
         v.hud_vis = 1.0;
@@ -3390,5 +3401,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_menu_text_is_translated_and_fits_its_card() {
+        use larp_ui::primitives::{FramePacket, OutputSpec};
+        use larp_ui::pt::MESSAGES;
+        use larp_ui::text::TextSystem;
+
+        let known = |s: &str| MESSAGES.binary_search_by_key(&s, |&(key, _)| key).is_ok();
+        let mut packet = FramePacket::with_capacity();
+        let mut text = TextSystem::new();
+        packet.reset(OutputSpec::new(1920, 1080, 1), 1);
+        let mut p = Painter::new(&mut packet, &mut text);
+        let inner = box_width(1920.0) - 2.0 * PAD;
+        let mut wide = Vec::new();
+        for id in SettingId::ALL.into_iter().filter(|id| !id.is_raw()) {
+            let spec = id.spec();
+            assert!(known(spec.label), "{id:?}: {}", spec.label);
+            for line in spec.blurb.into_iter().filter(|l| !l.is_empty()) {
+                assert!(known(line), "{id:?}: {line}");
+                let w = p.measure(line, ty::CAPTION, false);
+                if w > inner - 8.0 {
+                    wide.push(format!("{id:?}: {w:.0} of {inner:.0}: {}", pt(line)));
+                }
+            }
+            if spec.control == Control::Toggle {
+                continue;
+            }
+            let room = inner - p.measure(spec.label, ty::LABEL, false);
+            let taken = if spec.control == Control::Slider { 150.0 + 18.0 } else { 44.0 };
+            for option in spec.options {
+                let w = p.measure(option, ty::LABEL, false).max(if spec.control == Control::Slider { 84.0 } else { 0.0 });
+                if w + taken + 8.0 > room {
+                    wide.push(format!("{id:?}: {} / {}: {:.0} of {room:.0}", pt(spec.label), pt(option), w + taken));
+                }
+            }
+        }
+        assert!(wide.is_empty(), "{}", wide.join("\n"));
     }
 }
