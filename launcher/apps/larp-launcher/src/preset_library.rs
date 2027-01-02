@@ -129,7 +129,10 @@ fn post_v081_quality_settings_default(doc: &LmbDoc) -> bool {
         {
             return true;
         }
-        match doc.get(def.section, def.key).and_then(LmbValue::scalar_text) {
+        match doc
+            .get(def.section, def.key)
+            .and_then(LmbValue::scalar_text)
+        {
             None => true,
             Some(value) => value.eq_ignore_ascii_case(canonical_default(def)),
         }
@@ -218,7 +221,11 @@ pub enum PresetStamp {
 }
 
 fn matches_v080_low_spec_migrated_by_v081(doc: &LmbDoc, stored: &str) -> bool {
-    if doc.get("meta", "launcher_preset").and_then(LmbValue::as_str) != Some("low_spec_8gb") {
+    if doc
+        .get("meta", "launcher_preset")
+        .and_then(LmbValue::as_str)
+        != Some("low_spec_8gb")
+    {
         return false;
     }
     let ui_half_is_default = match doc.get("graphics", "ui_half") {

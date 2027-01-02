@@ -378,7 +378,11 @@ pub(crate) fn migrate_if_needed_locked_with_hardware(
 /// Auto-normalize `shader_replace = "on"` to `"auto"` when `bin/shader-replace`
 /// is missing or has no `.dxil` files (fixes v0.6.3 overlay crash `Exit 1`).
 pub fn normalize_missing_shader_replace(root: &Path, cfg: &mut LmbConfig) -> Option<String> {
-    if cfg.graphics.shader_replace.trim().eq_ignore_ascii_case("on")
+    if cfg
+        .graphics
+        .shader_replace
+        .trim()
+        .eq_ignore_ascii_case("on")
         && !frontier::holds_dxil(&root.join("bin/shader-replace"))
     {
         cfg.edit_document(|doc| doc.set("graphics", "shader_replace", "auto"));
@@ -1933,10 +1937,26 @@ dlc_old = 1
     #[test]
     fn migration_keeps_a_classic_f10_menu_and_sends_everything_else_to_modern() -> Result<()> {
         for (file, text, expected) in [
-            ("settings.ini", "[picture]\noverlay_style = quick\n", "modern"),
-            ("settings.ini", "[picture]\noverlay_style = classic\n", "classic"),
-            ("settings.ini", "[picture]\noverlay_style = Classic\n", "classic"),
-            ("settings.ini", "[picture]\noverlay_style = sideways\n", "modern"),
+            (
+                "settings.ini",
+                "[picture]\noverlay_style = quick\n",
+                "modern",
+            ),
+            (
+                "settings.ini",
+                "[picture]\noverlay_style = classic\n",
+                "classic",
+            ),
+            (
+                "settings.ini",
+                "[picture]\noverlay_style = Classic\n",
+                "classic",
+            ),
+            (
+                "settings.ini",
+                "[picture]\noverlay_style = sideways\n",
+                "modern",
+            ),
             ("menu_style.ini", "style = quick\n", "modern"),
             ("menu_style.ini", "style = new\n", "modern"),
             ("menu_style.ini", "style = classic\n", "classic"),
@@ -1952,8 +1972,15 @@ dlc_old = 1
             let (cfg, report) = migrate_if_needed(root)?;
             assert!(report.migrated, "{file}: {text:?}");
             assert_eq!(cfg.ui.overlay_style, expected, "{file}: {text:?}");
-            assert_eq!(store::load_lmb(root)?.ui.overlay_style, expected, "{file}: {text:?}");
-            assert!(report.migrated_keys.iter().any(|k| k == "ui.overlay_style"), "{file}: {text:?}");
+            assert_eq!(
+                store::load_lmb(root)?.ui.overlay_style,
+                expected,
+                "{file}: {text:?}"
+            );
+            assert!(
+                report.migrated_keys.iter().any(|k| k == "ui.overlay_style"),
+                "{file}: {text:?}"
+            );
         }
         Ok(())
     }
@@ -2124,7 +2151,10 @@ dlc_old = 1
     fn existing_config_normalizes_missing_shader_replace_and_warns_on_env_ini() -> Result<()> {
         let d = tempfile::tempdir()?;
         let root = d.path();
-        fs::write(root.join("lmb.toml"), "[graphics]\nshader_replace = \"on\"\n")?;
+        fs::write(
+            root.join("lmb.toml"),
+            "[graphics]\nshader_replace = \"on\"\n",
+        )?;
         fs::write(root.join("env.ini"), "LARP_MOUSE_CAMERA=off\n")?;
 
         let (cfg, report) = migrate_if_needed(root)?;

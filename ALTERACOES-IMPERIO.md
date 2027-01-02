@@ -31,7 +31,56 @@ O Motor Imperio não é um produto oficial do projeto Larp.
 - `crates/larp-ingame-ui/src/settings.rs`: a pesquisa do menu também encontra os nomes em português.
 - Testes atualizados para o novo desenho; `crates/larp-ingame-ui/tests/menu_shots.rs` desenha os menus sem o jogo.
 
+## Alterações da versão 0.9.1-4 (02/01/2027)
+
+- `larp-settings-core/src/pipeline.rs` (em `crates/` e em `launcher/crates/`): com DLSS escolhido numa placa sem RTX, o motor
+  usa FSR. Antes ficava sem reconstrução de imagem e sem geração de fotogramas. A opção guardada não muda.
+- `crates/larp-ui/src/pt.rs`: o aviso novo e um aviso das RTX 40 que ainda estava em inglês.
+- Testes atualizados para o novo comportamento, com placas AMD e Intel simuladas.
+
+Correções propostas ao Larp e ainda não incluídas na versão 0.9.1 original. São de quem está indicado, com a mesma
+licença, e foram adaptadas a este código. Pedidos em https://github.com/larp-more-better/larp-more-better/pulls.
+
+- FPS que desciam depois de explosões e fogo e só voltavam ao reiniciar: `larp-gpu/src/heapfeed.rs` (Woobin Lee, 1142).
+- Som das televisões e dos vídeos aos cortes abaixo de 30 FPS: `larp-hle/src/modules/bink_native.rs` (Everest3111,
+  publicada na página do problema 1077).
+- Cores dos vídeos iguais às do leitor original do jogo: `bink_native.rs` (sikrohytv125, 1335).
+- Saves perdidos com a memória de texturas cheia ("Couldn't save"): `larp-gpu/src/pager.rs` (relaymlg, 884).
+- Memória de texturas em placas de 8 GB com geração de fotogramas a 1440p ou mais: `pager.rs` (relaymlg, 885).
+- Texturas nítidas à distância com DLSS, FSR ou XeSS, em placas de 12 GB ou mais: `larp-gpu/src/cardmem.rs` e
+  `apps/larp/src/native/hooks.rs` (davemathews12, 887).
+- Paragem de 2 segundos na primeira superfície molhada com Ray Reconstruction: `larp-gpu/src/rrdecode.rs`
+  (sikrohytv125, 1334).
+- A opção para desligar a vinheta volta a funcionar: `larp-gpu/src/draw/pc_pass.rs` (Zaxoosh, 1048).
+- Toques rápidos em Select ou no touchpad para abrir o mapa: `larp-hle/src/modules/gameinput/overlay.rs`
+  (Bruno Magalhães, 1125).
+- Mods do VISE e da pasta `bin/mods` encontrados nesta versão do jogo: `apps/larp/src/mods.rs` (Zaxoosh, 1051).
+
+Segundo grupo de correções, também propostas ao Larp e com a mesma licença:
+
+- Falhas e bloqueios: memória gráfica libertada com a placa ainda a usá-la, causa apontada para as falhas da
+  RX 9070 XT: `larp-gpu/src/heaps.rs` (BUZZARDGTA, 1371); espera sem fim pela placa gráfica: `fence.rs`
+  (BUZZARDGTA, 1413); memória parada que voltava a ser usada sem ser atualizada: `memory.rs` (BUZZARDGTA, 1412);
+  consultas gráficas mal fechadas: `list.rs` (BUZZARDGTA, 1414, com base em Sinkleberg e Rssln-0o0).
+- RX 6000 a falhar ao entrar no mundo: `host.rs` liga logo no arranque a proteção que o motor só ligava depois da
+  primeira falha. Código do Imperio, com base na proposta 874 (davemathews12).
+- FPS que desciam com o tempo de jogo: `descriptor.rs` (MoncefAfif, 1346).
+- Imagem: dados antigos de buffers em tabelas reutilizadas: `draw.rs` (Misteriouce, 1186); faixa desfocada em
+  baixo com Ray Reconstruction em Performance: `upscaler/control.rs` (Zarigis, 1407); fotografias do telemóvel
+  cortadas: `list.rs` (ItsJustAGameG, 1274); ordem das listas de atualização de memória: `queue.rs` (Misteriouce, 1184).
+- Meteorologia presa no mesmo tempo em jogos guardados com códigos usados: `weather.rs` (Misteriouce, 1182).
+- Ecrã: a janela abre no monitor escolhido: `monitor.rs`, `host.rs` e `larp-hle/src/modules/lifecycle.rs`
+  (Misteriouce, 1225); resolução 3840x1080 aceite (Misteriouce, 1226); o limite de FPS automático desliga-se de
+  facto ao passar para manual: `reflex.rs` (Misteriouce, 1228); o Reflex 2 mantém-se ao reiniciar (Zaxoosh, 1044).
+- DualSense: gatilhos soltos com o mapa aberto: `playstation.rs` (BUZZARDGTA, 1369, com base em Ememas07); a saída
+  do altifalante muda sem reiniciar: `haptics.rs` (ItsJustAGameG, 1275).
+- Blocos de constantes que a placa pode ter escrito já não obrigam o motor a usar o caminho lento:
+  `larp-gpu/src/draw/pc_pass/native/bind.rs`. Código do Imperio.
+- Testes do motor corrigidos (18 falhavam no original): dois mostravam a falha anterior; os outros estavam errados
+  ou desatualizados (`larp-gpu/src/draw/pc_pass/tests`, `indirect.rs`, `descriptor/host/rawviews.rs`).
+- `launcher/apps/larp-launcher/src/gui/headless.rs` (novo): `larp-launcher.exe --prepare` prepara o jogo sem abrir janela e escreve o progresso em JSON, para o Imperio o mostrar no painel dele.
+
 Os nomes internos (`larp_runtime`, variáveis `LARP_*`, `lmb.toml`) mantêm-se, porque o jogo convertido,
 as definições e a cache dependem deles.
 
-Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.3`.
+Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.4`.

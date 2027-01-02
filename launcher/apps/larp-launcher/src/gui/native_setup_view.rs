@@ -6,8 +6,8 @@
 //! [`NativeSetupViewState`] with minimal glue.
 
 use super::{
-    launching::{format_elapsed, format_gib, progress_fraction},
     design::*,
+    launching::{format_elapsed, format_gib, progress_fraction},
     paint::{boxy, fit, label, wrap_clamped},
     *,
 };
@@ -603,9 +603,12 @@ impl NativeSetupViewState {
     }
 
     fn texture_stage_active(&self) -> bool {
-        [SetupStageKind::BakeTexturePacks, SetupStageKind::VerifyPacks]
-            .into_iter()
-            .any(|kind| self.stage(kind).status.is_active())
+        [
+            SetupStageKind::BakeTexturePacks,
+            SetupStageKind::VerifyPacks,
+        ]
+        .into_iter()
+        .any(|kind| self.stage(kind).status.is_active())
     }
 
     fn textures_wait_for_shaders(&self) -> bool {
@@ -899,7 +902,13 @@ fn draw_pill(p: &mut Painter, r: Rect, text: &str, fill: Rgba, border: Rgba, fg:
     p.rect(r, fill, ROUND);
     p.border(r, border, 1., ROUND, None);
     let fitted = fit(p, text, (r.w - 14.).max(16.), font::CAPTION);
-    p.text_center(&fitted, r.x + r.w * 0.5, r.y + r.h * 0.5 + 5., font::CAPTION, fg);
+    p.text_center(
+        &fitted,
+        r.x + r.w * 0.5,
+        r.y + r.h * 0.5 + 5.,
+        font::CAPTION,
+        fg,
+    );
 }
 
 fn paint_native_callout(
@@ -1138,12 +1147,7 @@ impl AppState {
         self.paint_native_footer(p, &state, left, right, y + 692.);
     }
 
-    fn paint_native_recovery_actions(
-        &mut self,
-        p: &mut Painter,
-        right: f32,
-        top: f32,
-    ) {
+    fn paint_native_recovery_actions(&mut self, p: &mut Painter, right: f32, top: f32) {
         let update = match &self.update {
             Some(update) if update.has_download() => (UPDATE_APPLY, "Update & Restart"),
             Some(_) => (UPDATE_OPEN, "Release Notes"),
@@ -1189,7 +1193,14 @@ impl AppState {
 
     fn paint_native_source_card(&mut self, p: &mut Painter, state: &NativeSetupViewState, r: Rect) {
         boxy(p, r, PANEL.with_alpha(240));
-        label(p, "Source & Install Folders", r.x + 20., r.y + 30., font::BODY, WHITE);
+        label(
+            p,
+            "Source & Install Folders",
+            r.x + 20.,
+            r.y + 30.,
+            font::BODY,
+            WHITE,
+        );
 
         let src_color = match &state.source_status {
             _ if state.scanning => SUB,
@@ -1274,7 +1285,14 @@ impl AppState {
             .unwrap_or_else(|| self.root.display().to_string());
         let dst_fit = fit(p, &dst_path, row_w, font::LABEL_REG);
         let dst_color = if conflict { AMBER } else { MUTED };
-        label(p, &dst_fit, r.x + 20., r.y + 142., font::LABEL_REG, dst_color);
+        label(
+            p,
+            &dst_fit,
+            r.x + 20.,
+            r.y + 142.,
+            font::LABEL_REG,
+            dst_color,
+        );
         if conflict {
             let hint = match state.suggested_install() {
                 Some(dir) => format!("Inside the source folder. Suggested: {}", dir.display()),
@@ -1304,7 +1322,14 @@ impl AppState {
             (AMBER, state.free_space_text())
         };
         let space_text = fit(p, &space_text, r.w - 210., font::CAPTION);
-        label(p, &space_text, r.x + 20., r.y + 178., font::CAPTION, space_color);
+        label(
+            p,
+            &space_text,
+            r.x + 20.,
+            r.y + 178.,
+            font::CAPTION,
+            space_color,
+        );
 
         let meter = Rect::new(r.right() - 188., r.y + 168., 168., 10.);
         p.rect(meter, BASE, ROUND);
@@ -1521,7 +1546,14 @@ impl AppState {
         r: Rect,
     ) {
         boxy(p, r, PANEL.with_alpha(240));
-        label(p, "Hardware Capabilities", r.x + 20., r.y + 30., font::BODY, WHITE);
+        label(
+            p,
+            "Hardware Capabilities",
+            r.x + 20.,
+            r.y + 30.,
+            font::BODY,
+            WHITE,
+        );
         label(
             p,
             "Hover or click any check for details",
@@ -1996,7 +2028,9 @@ mod tests {
         };
         assert!(s.stage(SetupStageKind::LocalShaderSetup).status.is_done());
         assert_eq!(
-            s.stage(SetupStageKind::LocalShaderSetup).status.badge_text(),
+            s.stage(SetupStageKind::LocalShaderSetup)
+                .status
+                .badge_text(),
             "Skipped"
         );
     }

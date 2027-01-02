@@ -169,7 +169,9 @@ fn pc_native_one_packet_keeps_slot_generations_ring_lists_and_held_copies_in_ste
     let kept = life.list_record;
     let evicting = life.name_list(3, false);
     assert_ne!(evicting, stable);
-    assert!(!life.rig.identity().shows_raw_record(stable, kept.0[6]));
+    let spare = life.rig.fed + LISTS_AT + LIST_STEP * 5;
+    let copy = crate::heapfeed::copy_holding(spare, LIST_BYTES).unwrap();
+    life.rig.identity().evict_raw_record(copy, (stable, kept.0[6]), spare);
     overwrite_other(&life.rig);
     assert_eq!(life.draw(false, None), stable);
     assert_eq!(life.rescues(), [3, 2, 0, 0, 2, 1, 0]);

@@ -109,7 +109,9 @@ fn main() {
             if let Some(res) = compile_rc(&out_dir, &rc_path, &res_path) {
                 println!("cargo:rustc-link-arg={}", res.display());
             } else {
-                println!("cargo:warning=rc.exe not found: the launcher has no icon, manifest or version information");
+                println!(
+                    "cargo:warning=rc.exe not found: the launcher has no icon, manifest or version information"
+                );
             }
         }
     }

@@ -168,15 +168,16 @@ fn the_audit_path_follows_the_variable_then_skips_benchmarks() {
 
 #[test]
 fn a_blocked_request_shows_what_was_asked_what_runs_and_why() {
-    let doc = LmbDoc::parse("[graphics]\nupscaler = \"dlss\"\nupscaler_mode = \"balanced\"\nfg_backend = \"dlss_streamline\"\nfg_multiplier = \"3x\"\n");
+    let doc = LmbDoc::parse("[graphics]\nupscaler = \"dlss\"\nupscaler_mode = \"balanced\"\nfg_backend = \"dlss_streamline\"\nfg_multiplier = \"3x\"\nlatency_mode = \"reflex\"\n");
     let radeon = SystemCaps { gpu_vendor: GpuVendor::Amd, has_streamline_dll: false, has_dlssg_dll: false, ..ALL_CAPS };
     let ours = pipeline_of(&resolve_pipeline(&PipelineIntent::from_lmb(&doc), &radeon), &doc);
     assert_eq!(ours.upscaler_mode, "balanced");
     assert_eq!(ours.upscaler.requested, "dlss", "{ours:#?}");
-    assert_ne!(ours.upscaler.effective, "dlss", "{ours:#?}");
-    assert!(ours.upscaler.blocked.is_some(), "{ours:#?}");
+    assert_eq!(ours.upscaler.effective, "fsr", "{ours:#?}");
+    assert!(ours.upscaler.blocked.is_none(), "{ours:#?}");
+    assert!(ours.latency.blocked.is_some(), "{ours:#?}");
     let rendered = render(&Audit { pipeline: Some(ours.clone()), ..Audit::default() });
-    assert!(rendered.contains(&format!("\"blocked\":{{\"upscaler\":\"{}\"", ours.upscaler.blocked.unwrap())), "{rendered}");
+    assert!(rendered.contains(&format!("\"blocked\":{{\"latency\":\"{}\"", ours.latency.blocked.unwrap())), "{rendered}");
     let full = pipeline_of(&resolve_pipeline(&PipelineIntent::from_lmb(&doc), &ALL_CAPS), &doc);
     assert_eq!((full.upscaler.requested.as_str(), full.upscaler.effective.as_str()), ("dlss", "dlss"));
     assert_eq!((full.fg_backend.as_str(), full.fg_multiplier.as_str()), ("dlss_streamline", "x3"));

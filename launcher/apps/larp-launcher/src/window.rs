@@ -1389,7 +1389,7 @@ fn claim_window() -> Result<Option<std::os::windows::io::OwnedHandle>> {
     }
 }
 
-fn free_window_slot() -> Result<Option<std::os::windows::io::OwnedHandle>> {
+pub(crate) fn free_window_slot() -> Result<Option<std::os::windows::io::OwnedHandle>> {
     let (guard, exists) = open_window_slot()?;
     Ok((!exists).then_some(guard))
 }

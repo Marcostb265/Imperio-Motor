@@ -69,7 +69,11 @@ pub(super) fn label(p: &mut Painter, s: &str, x: f32, y: f32, token: TypeToken, 
     p.text(s, x, y, token, c, false);
 }
 fn fitting_prefix(p: &mut Painter, s: &str, w: f32, token: TypeToken) -> usize {
-    let boundaries: Vec<usize> = s.char_indices().map(|(i, _)| i).chain(std::iter::once(s.len())).collect();
+    let boundaries: Vec<usize> = s
+        .char_indices()
+        .map(|(i, _)| i)
+        .chain(std::iter::once(s.len()))
+        .collect();
     let (mut lo, mut hi) = (0usize, boundaries.len() - 1);
     while lo < hi {
         let mid = (lo + hi).div_ceil(2);
@@ -159,7 +163,14 @@ fn health_detail(p: &mut Painter, panel: Rect, row_top: f32, check: &HealthCheck
     p.rect(r, RAISED, RADIUS_MD);
     p.border(r, CYAN.alpha(0.6), 1., RADIUS_MD, None);
     let title_base = r.y + 22.;
-    p.wrap(&check.title, r.x + 16., title_base, inner_w, title_token, WHITE);
+    p.wrap(
+        &check.title,
+        r.x + 16.,
+        title_base,
+        inner_w,
+        title_token,
+        WHITE,
+    );
     p.wrap(
         &check.detail,
         r.x + 16.,
@@ -499,12 +510,30 @@ impl AppState {
             );
             let shown = |color| if enabled { color } else { DISABLED_TEXT };
             if modified {
-                label(p, "MODIFIED", r.x + 15., y + 26., font::CAPTION, shown(CYAN));
+                label(
+                    p,
+                    "MODIFIED",
+                    r.x + 15.,
+                    y + 26.,
+                    font::CAPTION,
+                    shown(CYAN),
+                );
             } else if rec {
-                label(p, "RECOMMENDED", r.x + 15., y + 26., font::CAPTION, shown(AMBER));
+                label(
+                    p,
+                    "RECOMMENDED",
+                    r.x + 15.,
+                    y + 26.,
+                    font::CAPTION,
+                    shown(AMBER),
+                );
             }
             if on {
-                p.rect(Rect::new(r.right() - 28., y + 15., 11., 11.), shown(CYAN), ROUND);
+                p.rect(
+                    Rect::new(r.right() - 28., y + 15., 11., 11.),
+                    shown(CYAN),
+                    ROUND,
+                );
             }
             let title = fit(p, name, r.w - 30., font::BODY);
             label(p, &title, r.x + 15., y + 50., font::BODY, shown(WHITE));
@@ -625,7 +654,14 @@ impl AppState {
         let badge = Rect::new(x + 48., y + 25., 46., 30.);
         p.gradient(badge, GRAD, 45., RADIUS_SM);
         p.text_center("VI", badge.x + badge.w * 0.5, y + 47., font::CAPTION, DARK);
-        label(p, "IMPERIO", badge.right() + 11., y + 48., font::HEADING, WHITE);
+        label(
+            p,
+            "IMPERIO",
+            badge.right() + 11.,
+            y + 48.,
+            font::HEADING,
+            WHITE,
+        );
         if matches!(self.page, Page::Launching | Page::Crash) {
             return;
         }
@@ -643,15 +679,7 @@ impl AppState {
         }
     }
     pub(super) fn banner_strip(&mut self, p: &mut Painter, r: Rect, b: &Banner) {
-        p.rect(
-            r,
-            if b.alert() {
-                ALERT
-            } else {
-                INFO
-            },
-            RADIUS_SM,
-        );
+        p.rect(r, if b.alert() { ALERT } else { INFO }, RADIUS_SM);
         p.border(
             r,
             if b.alert() {
@@ -670,7 +698,13 @@ impl AppState {
             for (id, text) in &b.buttons {
                 let bw = (p.measure(text, font::LABEL, false) + 28.).min(260.);
                 let primary = *id == UPDATE_APPLY;
-                self.button(p, *id, Rect::new(left, r.y + 34., bw, BTN_SM), text, primary);
+                self.button(
+                    p,
+                    *id,
+                    Rect::new(left, r.y + 34., bw, BTN_SM),
+                    text,
+                    primary,
+                );
                 left += bw + 8.;
             }
             return;
@@ -707,7 +741,14 @@ impl AppState {
         let left = panel.x + 40.;
         let width = panel.w - 80.;
         label(p, "RECOMMENDED", left, panel.y + 29., font::CAPTION, AMBER);
-        label(p, "Smart shader prewarm", left, panel.y + 61., font::TITLE, WHITE);
+        label(
+            p,
+            "Smart shader prewarm",
+            left,
+            panel.y + 61.,
+            font::TITLE,
+            WHITE,
+        );
         let benefit = p.wrap(
             "Cache the shaders you use for much faster warm-up and a smaller cache than Full.",
             left,
@@ -843,7 +884,14 @@ impl AppState {
     }
     fn health_panel(&mut self, p: &mut Painter, r: Rect) -> Option<(f32, HealthCheck)> {
         boxy(p, r, PANEL);
-        label(p, "System health", r.x + 20., r.y + 34., font::HEADING, WHITE);
+        label(
+            p,
+            "System health",
+            r.x + 20.,
+            r.y + 34.,
+            font::HEADING,
+            WHITE,
+        );
         let Some(report) = &self.health else {
             let t = if self.smoke {
                 "Health checks run when the launcher opens"
@@ -913,7 +961,9 @@ impl AppState {
             p.rect(Rect::new(r.x + 20., top + 9., 10., 10.), dot, ROUND);
             let t = fit(p, &c.title, room, font::LABEL);
             label(p, &t, r.x + 40., top + 19., font::LABEL, WHITE);
-            if row_h > HEALTH_ROW_H && let Some(ref lines) = wrap_lines {
+            if row_h > HEALTH_ROW_H
+                && let Some(ref lines) = wrap_lines
+            {
                 for (ln, text) in lines.iter().enumerate() {
                     p.text(
                         text,
@@ -929,7 +979,11 @@ impl AppState {
                 p.text(&d, r.x + 40., top + 37., detail_token, MUTED, false);
             }
             let row = HEALTH_ROW + i as u32;
-            p.hit(row, Part::Label, Rect::new(r.x + 12., top, room + 36., row_h));
+            p.hit(
+                row,
+                Part::Label,
+                Rect::new(r.x + 12., top, room + 36., row_h),
+            );
             if self.highlighted(row) || buttons.iter().any(|&(id, _, _)| self.highlighted(id)) {
                 hovered = Some((top, c.clone()));
             }
@@ -1012,7 +1066,14 @@ impl AppState {
     }
     fn setup(&mut self, p: &mut Painter, x: f32, y: f32, n: u8) {
         let left = x + 96.;
-        label(p, "MOTOR IMPERIO · POR ANDRÉ DIAS", left, y + 113., font::BODY, PINK);
+        label(
+            p,
+            "MOTOR IMPERIO · POR ANDRÉ DIAS",
+            left,
+            y + 113.,
+            font::BODY,
+            PINK,
+        );
         for i in 0..3 {
             p.rect(
                 Rect::new(left + i as f32 * 83., y + 145., 73., 5.),
@@ -1025,7 +1086,13 @@ impl AppState {
         } else {
             "‹ Back"
         };
-        self.button(p, BACK, Rect::new(left, y + 690., 150., BTN_LG), back, false);
+        self.button(
+            p,
+            BACK,
+            Rect::new(left, y + 690., 150., BTN_LG),
+            back,
+            false,
+        );
         match n {
             1 => {
                 label(p, "Choose your game", left, y + 210., font::DISPLAY, WHITE);
@@ -1087,7 +1154,12 @@ impl AppState {
                     false,
                 );
                 if let Some(dir) = current.filter(|c| !titles.contains(c)) {
-                    let t = fit(p, &format!("Selected · {}", dir.display()), 820., font::LABEL);
+                    let t = fit(
+                        p,
+                        &format!("Selected · {}", dir.display()),
+                        820.,
+                        font::LABEL,
+                    );
                     label(p, &t, left + 260., by + 26., font::LABEL, CYAN);
                 }
                 if self.native_backend.is_some() {
@@ -1108,8 +1180,22 @@ impl AppState {
                 );
             }
             2 => {
-                label(p, "Pick a quality preset", left, y + 210., font::DISPLAY, WHITE);
-                label(p, &self.recommendation_label(), left, y + 256., font::BODY, AMBER);
+                label(
+                    p,
+                    "Pick a quality preset",
+                    left,
+                    y + 210.,
+                    font::DISPLAY,
+                    WHITE,
+                );
+                label(
+                    p,
+                    &self.recommendation_label(),
+                    left,
+                    y + 256.,
+                    font::BODY,
+                    AMBER,
+                );
                 label(
                     p,
                     "You can change this any time on Home.",
@@ -1301,7 +1387,14 @@ impl AppState {
                 LIST_W - 24.,
                 font::BODY,
             );
-            label(p, &msg, x + LIST_X + 12., y + LIST_TOP + 34., font::BODY, WHITE);
+            label(
+                p,
+                &msg,
+                x + LIST_X + 12.,
+                y + LIST_TOP + 34.,
+                font::BODY,
+                WHITE,
+            );
             label(
                 p,
                 "Press Esc or click × to clear search.",
@@ -1416,10 +1509,22 @@ impl AppState {
         p.rect(r, PANEL, RADIUS_SM);
         p.border(r, color.alpha(0.5), 1., RADIUS_SM, None);
         label(p, &guard.title, r.x + 14., r.y + 22., font::LABEL, color);
-        p.wrap(&guard.detail, r.x + 14., r.y + 43., r.w - 28., font::CAPTION, SUB);
+        p.wrap(
+            &guard.detail,
+            r.x + 14.,
+            r.y + 43.,
+            r.w - 28.,
+            font::CAPTION,
+            SUB,
+        );
         if self.writable() {
             for (j, fix) in guard.fixes.iter().enumerate() {
-                let rect = Rect::new(r.x + 14. + j as f32 * 310., r.bottom() - BTN_SM - 6., 300., BTN_SM);
+                let rect = Rect::new(
+                    r.x + 14. + j as f32 * 310.,
+                    r.bottom() - BTN_SM - 6.,
+                    300.,
+                    BTN_SM,
+                );
                 let title = fit(p, &fix.label, rect.w - 18., font::LABEL);
                 self.confirmable(p, GUARD + i as u32 * 4 + j as u32, rect, &title, false);
             }
@@ -1510,7 +1615,11 @@ impl AppState {
                         ROUND,
                     );
                 }
-                p.rect(Rect::new(knob_x - 9., r.y + 21., 18., 18.), ink(WHITE), ROUND);
+                p.rect(
+                    Rect::new(knob_x - 9., r.y + 21., 18., 18.),
+                    ink(WHITE),
+                    ROUND,
+                );
                 hit(p, Part::SliderTrack, track_hit);
                 hit(p, Part::SliderKnob, knob_hit);
                 let uncapped = row.key == "frame_rate" && v == 0;
@@ -1569,7 +1678,14 @@ impl AppState {
                 let value = self.value_label(i);
                 let shown = fit(p, &value, 222., font::LABEL);
                 field(p, rect, false);
-                label(p, &shown, rect.x + 13., rect.y + 26., font::LABEL, ink(WHITE));
+                label(
+                    p,
+                    &shown,
+                    rect.x + 13.,
+                    rect.y + 26.,
+                    font::LABEL,
+                    ink(WHITE),
+                );
                 p.shape(
                     Rect::new(rect.right() - 26., rect.y + 17., 12., 8.),
                     Shape::TriangleDown,
@@ -1767,7 +1883,14 @@ impl AppState {
         ) {
             let r = Rect::new(x, y, w, 114.);
             boxy(p, r, PANEL.with_alpha(235));
-            label(p, "2 MB Large Pages", r.x + 20., r.y + 32., font::BODY, WHITE);
+            label(
+                p,
+                "2 MB Large Pages",
+                r.x + 20.,
+                r.y + 32.,
+                font::BODY,
+                WHITE,
+            );
             p.wrap(
                 "Enabled. Sign out or reboot Windows once to activate.",
                 r.x + 20.,
@@ -1784,7 +1907,14 @@ impl AppState {
         ) {
             let r = Rect::new(x, y, w, 168.);
             boxy(p, r, PANEL.with_alpha(235));
-            label(p, "2 MB Large Pages", r.x + 20., r.y + 32., font::BODY, WHITE);
+            label(
+                p,
+                "2 MB Large Pages",
+                r.x + 20.,
+                r.y + 32.,
+                font::BODY,
+                WHITE,
+            );
             p.wrap(
                 "Granted. Sign out or reboot once, then launch as Administrator (or use a standard Windows user account for automatic 2 MB pages without UAC).",
                 r.x + 20.,
@@ -1843,7 +1973,12 @@ impl AppState {
         }
         match &self.large_pages_note {
             Some(LargePageNotice::Canceled) => {
-                let s = fit(p, "Canceled. No system changes made.", r.w - 40., font::CAPTION);
+                let s = fit(
+                    p,
+                    "Canceled. No system changes made.",
+                    r.w - 40.,
+                    font::CAPTION,
+                );
                 label(p, &s, r.x + 20., r.bottom() - 16., font::CAPTION, AMBER);
             }
             Some(LargePageNotice::Error(err)) => {
@@ -1900,7 +2035,14 @@ impl AppState {
     }
     fn paint_updates_card(&mut self, p: &mut Painter, r: Rect) {
         boxy(p, r, PANEL.with_alpha(235));
-        label(p, "Launcher Updates", r.x + 20., r.y + 34., font::HEADING, WHITE);
+        label(
+            p,
+            "Launcher Updates",
+            r.x + 20.,
+            r.y + 34.,
+            font::HEADING,
+            WHITE,
+        );
         let ver_line = format!(
             "Installed {} · Channel: {}",
             updater::format_display_version(&self.version),
@@ -1911,7 +2053,14 @@ impl AppState {
         let status_line = self.update_status_line();
         let status_fit = fit(p, &status_line, r.w - 40., font::LABEL);
         let status_col = if self.update.is_some() { CYAN } else { WHITE };
-        label(p, &status_fit, r.x + 20., r.y + 90., font::LABEL, status_col);
+        label(
+            p,
+            &status_fit,
+            r.x + 20.,
+            r.y + 90.,
+            font::LABEL,
+            status_col,
+        );
         let check_label = if self.update_job.is_some() {
             "Checking…"
         } else {
@@ -1969,7 +2118,12 @@ impl AppState {
                 .iter()
                 .map(|name| format!("bin\\mfg\\{name}"))
                 .collect();
-            let status = fit(p, &format!("Installed: {}", paths.join(", ")), 405., font::LABEL);
+            let status = fit(
+                p,
+                &format!("Installed: {}", paths.join(", ")),
+                405.,
+                font::LABEL,
+            );
             label(p, &status, x + 4., y + 32., font::LABEL, SUB);
             self.confirm_button(
                 p,
@@ -2010,7 +2164,11 @@ impl AppState {
                 let row = ROWS[rows::index(key)];
                 row.label(&row.value(&self.settings))
             };
-            let (state, engine, hud) = (value("sm86_fg"), value("sm86_fg_engine"), value("sm86_fg_hud"));
+            let (state, engine, hud) = (
+                value("sm86_fg"),
+                value("sm86_fg_engine"),
+                value("sm86_fg_hud"),
+            );
             let on = state == "On";
             for (index, (id, text)) in [
                 (SM86_TOGGLE, format!("SM86: {state}")),
@@ -2045,7 +2203,14 @@ impl AppState {
             Rect::new(x + 294., top, 202., BTN_MD)
         };
         self.button(p, SM86_INSTALL, zip, "Install ZIP…", false);
-        label(p, SM86_HELP, x + 4., top + BTN_MD + 22., font::LABEL_REG, SUB);
+        label(
+            p,
+            SM86_HELP,
+            x + 4.,
+            top + BTN_MD + 22.,
+            font::LABEL_REG,
+            SUB,
+        );
     }
 
     fn tools(&mut self, p: &mut Painter, x: f32, y: f32) {
@@ -2420,7 +2585,14 @@ impl AppState {
             .cloned()
             .collect();
         if rows.is_empty() {
-            label(p, "No saved settings yet", x + 48., y + 200., font::BODY, SUB);
+            label(
+                p,
+                "No saved settings yet",
+                x + 48.,
+                y + 200.,
+                font::BODY,
+                SUB,
+            );
         }
         for (i, snap) in rows.iter().enumerate() {
             let r = Rect::new(x + 48., y + 168. + i as f32 * 70., 1184., 60.);
@@ -2471,7 +2643,14 @@ impl AppState {
     fn launching_view(&mut self, p: &mut Painter, x: f32, y: f32) {
         let r = Rect::new(x + 290., y + 210., 700., 340.);
         boxy(p, r, PANEL.with_alpha(240));
-        label(p, "Starting the game", r.x + 40., r.y + 64., font::TITLE, WHITE);
+        label(
+            p,
+            "Starting the game",
+            r.x + 40.,
+            r.y + 64.,
+            font::TITLE,
+            WHITE,
+        );
         let (phase, fraction, message) = match &self.launch {
             Some(l) => (
                 self.carry_status()
@@ -2489,7 +2668,11 @@ impl AppState {
         let bar = Rect::new(r.x + 40., r.y + 150., r.w - 80., 12.);
         p.rect(bar, LINE, ROUND);
         match fraction {
-            Some(f) => p.rect(Rect::new(bar.x, bar.y, (bar.w * f).max(12.), 12.), CYAN, ROUND),
+            Some(f) => p.rect(
+                Rect::new(bar.x, bar.y, (bar.w * f).max(12.), 12.),
+                CYAN,
+                ROUND,
+            ),
             None => {
                 let t = if self.reduced() {
                     0.35
@@ -2498,7 +2681,11 @@ impl AppState {
                     (self.now() * 0.6).fract() as f32
                 };
                 let w = bar.w * 0.25;
-                p.rect(Rect::new(bar.x + (bar.w - w) * t, bar.y, w, 12.), CYAN, ROUND);
+                p.rect(
+                    Rect::new(bar.x + (bar.w - w) * t, bar.y, w, 12.),
+                    CYAN,
+                    ROUND,
+                );
             }
         }
         if let Some(f) = fraction {

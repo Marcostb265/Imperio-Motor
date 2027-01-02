@@ -1140,6 +1140,13 @@ struct MovingRoots {
     step: u64,
 }
 
+/// Makes the card end what `list` stored before what it stores next. Draws and
+/// dispatches with no barrier between them run in any order, and these tests
+/// store in one place more than once, as a title does only behind its own barrier.
+fn after_earlier_stores(list: &HostList) {
+    crate::barriers::sync_on(list.list(), list.is_compute()).unwrap();
+}
+
 impl MovingRoots {
     const TABLE_SLOT: u32 = 5;
     const DEMOTED_SLOT: u32 = 3;
@@ -1154,6 +1161,7 @@ impl MovingRoots {
         state.set_constants(true, 4, &[self.step as u32], 0);
         state.set_table(true, Self::TABLE_SLOT, table);
         assert!(state.bind(list, pipeline, true));
+        after_earlier_stores(list);
         unsafe { list.list().Dispatch(1, 1, 1) };
         let after = state.pc.as_ref().unwrap().work.0;
         std::array::from_fn(|at| after[at] - before[at])
@@ -1962,4 +1970,58 @@ fn pc_promoted_cbvs_suppress_repeats_per_bind_point_until_list_reset() {
         assert!(set(&mut sent, false, 256));
         assert!(set(&mut sent, true, 512));
     }
+}
+
+#[test]
+fn vignette_target_for_bank_matches_only_the_target_table_cbv() {
+    let composite = crate::tonemap::vignette_cb_target("a03cc533c36e550e")
+        .or_else(|| crate::tonemap::vignette_cb_target(crate::tonemap::BILATERAL_GRID_SHADER))
+        .expect("bilateral grid target");
+    assert_eq!(
+        vignette_target_for_bank(
+            Some(composite),
+            &PcCbvBankSource::TableCbv {
+                table_slot: composite.table_slot,
+                entry_idx: composite.entry_idx as u16,
+            },
+        ),
+        Some(composite)
+    );
+    assert_eq!(
+        vignette_target_for_bank(
+            Some(composite),
+            &PcCbvBankSource::TableCbv {
+                table_slot: composite.table_slot,
+                entry_idx: composite.entry_idx as u16 + 1,
+            },
+        ),
+        None
+    );
+    assert_eq!(
+        vignette_target_for_bank(
+            Some(composite),
+            &PcCbvBankSource::TableCbv {
+                table_slot: composite.table_slot + 1,
+                entry_idx: composite.entry_idx as u16,
+            },
+        ),
+        None
+    );
+    assert_eq!(
+        vignette_target_for_bank(Some(composite), &PcCbvBankSource::RootCbv { slot: 0 }),
+        None
+    );
+    assert_eq!(
+        vignette_target_for_bank(
+            None,
+            &PcCbvBankSource::TableCbv {
+                table_slot: composite.table_slot,
+                entry_idx: composite.entry_idx as u16,
+            },
+        ),
+        None
+    );
+    // Ensure composite CB4 patch range fits within the 212-byte identity table.
+    assert_eq!(super::super::COMPOSITE_CB4_PATCH_BYTES.len(), super::super::COMPOSITE_CB4_PATCH_LEN);
+    assert!(composite.patch_start + super::super::COMPOSITE_CB4_PATCH_LEN <= 804);
 }

@@ -21,6 +21,7 @@ enum CliAction {
     Gui,
     HardwareJson,
     NativePreflightJson,
+    Prepare(gui::headless::Request),
     Play {
         hardware: Option<String>,
         profile: Option<String>,
@@ -53,6 +54,7 @@ fn parse_cli_args(args: &[&str]) -> Result<CliAction> {
     match args {
         ["--hardware-json"] => return Ok(CliAction::HardwareJson),
         ["--native-preflight-json"] => return Ok(CliAction::NativePreflightJson),
+        ["--prepare", rest @ ..] => return Ok(CliAction::Prepare(gui::headless::parse(rest)?)),
         ["--self-test", "--fixture", "v0.6.0", "--no-spawn"] | ["--self-test"] => {
             return Ok(CliAction::SelfTest);
         }
@@ -415,6 +417,21 @@ fn run() -> Result<()> {
                 "{}",
                 serde_json::to_string_pretty(&native_preflight_json(report))?
             );
+            Ok(())
+        }
+        CliAction::Prepare(request) => {
+            // One preparation at a time, and never beside the engine's own window.
+            #[cfg(windows)]
+            let _only = match window::free_window_slot()? {
+                Some(slot) => slot,
+                None => {
+                    gui::headless::refuse("Setup is already running for this installation");
+                    return Ok(());
+                }
+            };
+            if let Err(error) = gui::headless::run(root, request) {
+                gui::headless::refuse(&format!("{error:#}"));
+            }
             Ok(())
         }
         CliAction::HardwareJson => {

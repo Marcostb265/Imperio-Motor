@@ -31,6 +31,7 @@ pub const RESOLUTION_WHITELIST: &[&str] = &[
     "2560x1440",
     "2560x1600",
     "3440x1440",
+    "3840x1080",
     "3840x1600",
     "3840x2160",
     "5120x1440",
@@ -926,7 +927,8 @@ pub fn apply_guardrail_fix_with_root(
                 fix: Some(fix.clone()),
                 related_mod_id: None,
             };
-            let note = crate::mods::inventory::resolve_conflict(root, &synthetic, approved_deletion)?;
+            let note =
+                crate::mods::inventory::resolve_conflict(root, &synthetic, approved_deletion)?;
             Ok(Some(note))
         }
         other => {
@@ -1338,9 +1340,9 @@ pub fn reconcile_cache_epoch_with_inherited(
     inherited_cache_dir: Option<&Path>,
 ) -> CacheReconcile {
     let mut outcome = rotate_cache_slot(root, cfg, release, local_app_data, inherited_cache_dir);
-    outcome.carry = outcome
-        .carry
-        .or_else(|| CatalogCarry::pending_with_inherited(root, cfg, local_app_data, inherited_cache_dir));
+    outcome.carry = outcome.carry.or_else(|| {
+        CatalogCarry::pending_with_inherited(root, cfg, local_app_data, inherited_cache_dir)
+    });
     outcome
 }
 
@@ -1412,7 +1414,8 @@ fn rotate_cache_slot(
         format!(
             "New shader version ({epoch}) — custom shader cache folder kept; shaders recompile on next launch."
         )
-    } else if old_cache_dir_with_inherited(root, cfg, local_app_data, inherited_cache_dir).is_some() {
+    } else if old_cache_dir_with_inherited(root, cfg, local_app_data, inherited_cache_dir).is_some()
+    {
         format!(
             "New shader version ({epoch}) — started a fresh shader cache; old cache can be cleaned up in Tools."
         )
@@ -2227,7 +2230,11 @@ pub fn v07_env(root: &Path, cfg: &LmbConfig, host: &Host) -> Result<(Map<String>
         );
     }
     let effective = effective_pipeline(root, cfg, &host.gpu);
-    if cfg.graphics.shader_replace.trim().eq_ignore_ascii_case("on")
+    if cfg
+        .graphics
+        .shader_replace
+        .trim()
+        .eq_ignore_ascii_case("on")
         && !holds_dxil(&root.join("bin/shader-replace"))
         && !cfg
             .overrides
@@ -2687,6 +2694,7 @@ mod tests {
         assert!(RESOLUTION_WHITELIST.contains(&"1920x1200"));
         assert!(RESOLUTION_WHITELIST.contains(&"2560x1080"));
         assert!(RESOLUTION_WHITELIST.contains(&"2560x1600"));
+        assert!(RESOLUTION_WHITELIST.contains(&"3840x1080"));
         // Native 16:10 passes through on Series X and clamps to 16:9 on Series S (engine 81990ae).
         assert_eq!(clamp_match_monitor("1920x1200", false), "1920x1200");
         assert_eq!(clamp_match_monitor("2560x1600", false), "2560x1600");
@@ -2695,8 +2703,10 @@ mod tests {
         assert_eq!(clamp_match_monitor("2880x1800", false), "2560x1440");
         assert_eq!(clamp_match_monitor("3840x2400", false), "3840x2160");
         assert_eq!(clamp_match_monitor("2560x1080", false), "2560x1080");
+        assert_eq!(clamp_match_monitor("3840x1080", false), "3840x1080");
         // Ultrawide must NEVER leak onto Series S!
         assert_eq!(clamp_match_monitor("3440x1440", true), "2560x1440");
+        assert_eq!(clamp_match_monitor("3840x1080", true), "1920x1080");
         assert_eq!(clamp_match_monitor("2560x1080", true), "1920x1080");
         for series_s in [false, true] {
             assert_eq!(clamp_match_monitor("1366x768", series_s), "1280x720");
@@ -4387,8 +4397,10 @@ fn cache_dir_precedence_respects_override_metadata_inherited_and_clear() -> Resu
 
     let mut host = Host::default();
     host.local = Some(local.clone());
-    host.inherited
-        .insert("LARP_CACHE_DIR".into(), parent_cache.to_string_lossy().into_owned());
+    host.inherited.insert(
+        "LARP_CACHE_DIR".into(),
+        parent_cache.to_string_lossy().into_owned(),
+    );
     host.inherited.insert("LARP_HDR".into(), "1".into());
 
     // 1. Parent-only LARP_CACHE_DIR wins over managed slot, keeps unrelated LARP_* stripped.
@@ -4423,9 +4435,10 @@ fn cache_dir_precedence_respects_override_metadata_inherited_and_clear() -> Resu
 
     // 3. Case-varied TOML [overrides] LARP_CACHE_DIR beats both meta.cache_dir and parent env.
     let mut cfg_ovr = cfg_meta.clone();
-    cfg_ovr
-        .overrides
-        .insert("larp_cache_dir".into(), ovr_cache.to_string_lossy().into_owned());
+    cfg_ovr.overrides.insert(
+        "larp_cache_dir".into(),
+        ovr_cache.to_string_lossy().into_owned(),
+    );
     let (vars, _) = v07_env(root, &cfg_ovr, &host)?;
     assert_eq!(
         vars.get("LARP_CACHE_DIR").map(String::as_str),
@@ -4456,7 +4469,10 @@ fn stale_overlay_proxies_and_ignored_env_ini_emit_guardrails() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let root = dir.path();
     fs::create_dir_all(root.join("bin/mfg"))?;
-    fs::write(root.join("lmb.toml"), "[graphics]\nmfg_unlocker = \"off\"\n")?;
+    fs::write(
+        root.join("lmb.toml"),
+        "[graphics]\nmfg_unlocker = \"off\"\n",
+    )?;
     fs::write(root.join("env.ini"), "LARP_MOUSE_CAMERA=off\n")?;
     fs::write(root.join("bin/dxgi.dll"), b"stale")?;
     fs::write(root.join("bin/mfg/MFGUnlocker.dll"), b"stale")?;
@@ -4469,16 +4485,30 @@ fn stale_overlay_proxies_and_ignored_env_ini_emit_guardrails() -> Result<()> {
     let guards = evaluate_guardrails(root, &cfg, &hw);
     assert!(guards.iter().any(|g| g.id == "overlay.stale_mfg_unlocker"));
     assert!(guards.iter().any(|g| g.id == "overlay.stale_dxgi_proxy"));
-    assert!(guards.iter().any(|g| g.id == "config.ignored_env_ini" && g.detail == crate::migrate::IGNORED_ENV_INI_WARNING));
+    assert!(
+        guards.iter().any(|g| g.id == "config.ignored_env_ini"
+            && g.detail == crate::migrate::IGNORED_ENV_INI_WARNING)
+    );
 
     // Belt-and-suspenders: v07_env suppresses broken LARP_SHADER_REPLACE=1 when no .dxil files exist.
     let (vars, _) = v07_env(root, &cfg, &Host::default())?;
-    assert_eq!(vars.get("LARP_SHADER_REPLACE").map(String::as_str), Some("0"));
+    assert_eq!(
+        vars.get("LARP_SHADER_REPLACE").map(String::as_str),
+        Some("0")
+    );
 
     // Auto mfg_unlocker does not emit stale overlay warnings.
     cfg.graphics.mfg_unlocker = "auto".into();
     let guards_auto = evaluate_guardrails(root, &cfg, &hw);
-    assert!(guards_auto.iter().all(|g| g.id != "overlay.stale_mfg_unlocker"));
-    assert!(guards_auto.iter().all(|g| g.id != "overlay.stale_dxgi_proxy"));
+    assert!(
+        guards_auto
+            .iter()
+            .all(|g| g.id != "overlay.stale_mfg_unlocker")
+    );
+    assert!(
+        guards_auto
+            .iter()
+            .all(|g| g.id != "overlay.stale_dxgi_proxy")
+    );
     Ok(())
 }

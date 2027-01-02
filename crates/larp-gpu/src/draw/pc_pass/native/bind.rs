@@ -183,6 +183,19 @@ impl State {
                 return Ok(bound);
             }
         }
+        // Words the card may have written are not the processor's to copy. An exact
+        // view reads them where they are, as the packing by rows does (`pc_constants`).
+        if policy.zero_tail && let Some(fed) = fed
+            && self.upload_left(va).is_none_or(|left| left < len)
+            && heapfeed::may_hold_gpu_write(va, len)
+        {
+            let offset = fed.buffer_offset(va);
+            let shown = raw_bytes(logical, offset, fed.resource_width());
+            if shown >= min && shown != 0 && u64::from(shown) == logical & !3 && offset.is_multiple_of(4) {
+                point.note_span(va, len);
+                return Self::native_exact_srv(rec, pass, fed, (va, logical, 1), policy);
+            }
+        }
         let now = match self.native_constants_at(fed, va, len)? {
             ConstantsAt::Copy(copy) if !policy.zero_tail && block.bytes() >= min => {
                 let bound = Self::native_raw(pass, binding, &copy, (va, len, 1), false, Site::RootOrConst)?;

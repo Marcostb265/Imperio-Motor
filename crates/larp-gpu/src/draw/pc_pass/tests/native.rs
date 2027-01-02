@@ -390,6 +390,7 @@ impl Rig {
         state.native_indirect(self.indirect);
         assert!(state.bind(list, self.pipeline, false));
         state.native_indirect(false);
+        after_earlier_stores(&list);
         unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
         out_at(self.fed, views.out)
     }
@@ -630,12 +631,13 @@ fn pc_native_rotating_zero_tail_ranges_make_no_descriptors_and_an_interior_slice
 
     let ([_, creates], [_, evictions, ..]) = counts();
     let pc = rig.identity();
+    let free = 2 - pc.evictable_raw_records(fed).min(2);
     for step in 0..2 * FRAMES {
         pc.exact_raw_record_with_cap(fed, addresses[step % FRAMES], u64::from(bytes), 2).unwrap();
     }
     let ([_, now], [_, evicted, ..]) = counts();
-    assert_eq!((now - creates, evicted - evictions), (2 * FRAMES as u64, 2 * FRAMES as u64 - 1));
-    assert_eq!(crate::descriptor::host::stable_sources()[3], now);
+    assert_eq!((now - creates, evicted - evictions), (2 * FRAMES as u64, 2 * FRAMES as u64 - free));
+    assert_eq!(crate::descriptor::host::stable_sources()[3], now - before.0[1]);
     let [hits, _] = crate::descriptor::host::stable_hits();
     pc.exact_raw_record_with_cap(fed, addresses[FRAMES - 1], u64::from(bytes), 2).unwrap();
     assert_eq!(crate::descriptor::host::stable_hits()[0], hits + 1);
@@ -777,6 +779,7 @@ fn fed_window_prefixes(vector: bool) {
             let raw_bias = if bytes >= min { AT as u32 } else { (AT % 16) as u32 };
             assert_eq!((words_at(bias), words_at(length)), (raw_bias, bytes));
         }
+        after_earlier_stores(&list);
         unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
     };
     draw(&mut rig, &mut state, cases.len(), cases[0]);
@@ -1203,6 +1206,7 @@ fn pc_native_table_increment_replaces_the_changed_uav_and_declares_its_span() {
             (output == 0).then_some((0, &material[..])), Some((1, &pass)), None, None,
         ], Runs::default());
         assert!(state.bind(&list, rig.pipeline, false));
+        after_earlier_stores(&list);
         unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
         expected.push((out_at(rig.fed, output), [TYPED_WORDS[0], STRIDED_WORD, BLOCKS[0]]));
     }
@@ -1231,6 +1235,7 @@ fn pc_native_draws_with_no_flush_of_their_own_read_the_staged_tables_and_none_is
     state.native = None;
     for pipeline in [rig.pipeline, fresh_pipeline()] {
         assert!(state.bind(&list, pipeline, false), "a draw with no flush of its own");
+        after_earlier_stores(&list);
         unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
     }
     assert_eq!(counted(&state, &[Count::RasterAdmitted, Count::StagedFlushes, Count::TablesWritten]), [2, 0, 0]);
@@ -1288,6 +1293,7 @@ fn pc_native_draw_reads_the_table_the_title_binds_itself_after_a_staged_flush() 
         crate::tablefill::filled(handle as u64, layout as u64);
         state.set_table(false, MATERIAL as u32, handle as u64);
         assert!(state.bind(&list, rig.pipeline, false));
+        after_earlier_stores(&list);
         unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
         drawn.push((out_at(rig.fed, step), [TYPED_WORDS[1 + step % 2], STRIDED_WORD, BLOCKS[0]]));
         rig.marked = USED;
@@ -1302,6 +1308,7 @@ fn pc_native_draw_reads_the_table_the_title_binds_itself_after_a_staged_flush() 
     rig.title.fill(staged as usize, &own);
     state.set_table_noted(false, MATERIAL as u32, staged, Some(rig.title.layouts[MATERIAL].as_ptr() as u64));
     assert!(state.bind(&list, rig.pipeline, false));
+    after_earlier_stores(&list);
     unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
     drawn.push((out_at(rig.fed, 4), [TYPED_WORDS[2], STRIDED_WORD, BLOCKS[0]]));
     assert_eq!((reasons(&state), checks(&state)), (vec![], checked(7)), "a fill in the staged table's own room");
@@ -1329,6 +1336,7 @@ fn pc_native_views_of_the_fed_heap_are_published_as_the_title_writes_them() {
         let views = rig.views(0, 0);
         rig.fill_tables(&mut state, &views);
         assert!(state.bind(&list, rig.pipeline, false));
+        after_earlier_stores(&list);
         unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
         assert!(state.native.is_none() && state.pc.as_deref().unwrap().work[PACK_MISS] == 1);
         rig.run(list, state);
@@ -1370,6 +1378,7 @@ fn pc_native_views_of_the_fed_heap_are_published_as_the_title_writes_them() {
     let views = rig.views(1, 0);
     assert_eq!(rig.flush(&mut state, &views), REFUSED, "a pipeline with no PC build is refused at the flush");
     assert!(state.bind(&list, rig.pipeline, false));
+    after_earlier_stores(&list);
     unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
     assert_eq!((reasons(&state), counted(&state, &[Count::RasterAdmitted])), (vec![], vec![1]), "its filled tables are read natively");
     rig.run(list, state);
@@ -1752,6 +1761,7 @@ impl Dispatches {
     ) -> u8 {
         let answer = self.title.flush(&self.world, state, true, [Some(table), None, None, None], runs);
         assert!(state.bind(list, pipeline, true));
+        after_earlier_stores(&list);
         unsafe { list.list().Dispatch(1, 1, 1) };
         answer
     }
@@ -1855,6 +1865,7 @@ fn pc_native_table_zero_only_ignores_a_move_of_root_two() {
     let unrelated = [(SRV, 0, From::Index(TYPED[1]))];
     scene.title.flush(&scene.world, &mut state, true, [None, None, Some((2, &unrelated)), None], Runs::default());
     assert!(state.bind(&list, pipeline, true));
+    after_earlier_stores(&list);
     unsafe { list.list().Dispatch(1, 1, 1) };
     assert_eq!(counted(&state, &[Count::CleanReuses, Count::UnreadTableMoves, Count::MovedTable]), [1, 1, 0]);
     assert_eq!((reasons(&state), checks(&state)), (vec![], checked(2)));
@@ -1885,6 +1896,7 @@ fn pc_native_compute_and_graphics_points_of_one_list_keep_their_own_packets() {
             assert_ne!(title.flush(&rig.world, &mut state, true, [Some((2, &entries)), None, None, None], runs), REFUSED);
         }
         assert!(state.bind(&list, compute, true));
+        after_earlier_stores(&list);
         unsafe { list.list().Dispatch(1, 1, 1) };
     }
     assert_eq!(reasons(&state), []);
@@ -1982,6 +1994,7 @@ fn pc_native_root_views_read_and_store_through_the_fed_windows() {
         state.set_view(true, 0, out, 0);
         state.set_view(true, 1, scene.fed + 0x1000 + 0x10 * step, if step % 2 == 0 { 0 } else { 256 });
         assert!(state.bind(&list, pipeline, true));
+        after_earlier_stores(&list);
         unsafe { list.list().Dispatch(1, 1, 1) };
         places.push((out, 1));
     }
@@ -2277,6 +2290,7 @@ fn pc_native_tables_with_two_entries_for_one_row_keep_the_last_as_a_fill_does() 
     let twice = [(SRV, 0, From::Index(TYPED[0])), (SRV, 0, views.typed), material[1], material[2]];
     rig.title.flush(&rig.world, &mut state, false, [Some((0, &pass)), Some((1, &twice)), None, None], Runs::default());
     assert!(state.bind(&list, rig.pipeline, false));
+    after_earlier_stores(&list);
     unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
     assert_eq!((reasons(&state), checks(&state)), (vec![], checked(1)));
     let Root::Table(table) = state.roots_ref(false)[MATERIAL] else { panic!("no material table") };
@@ -2397,6 +2411,7 @@ fn pc_native_root_constants_outside_the_fed_heap_are_filled_when_the_list_is_sub
             state.set_table_noted(true, MovingRoots::TABLE_SLOT, handle as u64, Some(layout as u64));
             state.set_constants(true, 4, &[0], 0);
             assert!(state.bind(&list, pipeline, true));
+            after_earlier_stores(&list);
             unsafe { list.list().Dispatch(1, 1, 1) };
         }
         places.push((out, 1));
@@ -2433,6 +2448,7 @@ fn pc_native_root_views_outside_the_fed_heap_read_and_store_through_their_copies
         state.set_view(true, 0, store, 0);
         state.set_view(true, 1, load, 0);
         assert!(state.bind(&list, pipeline, true));
+        after_earlier_stores(&list);
         unsafe { list.list().Dispatch(1, 1, 1) };
         places.push((store, 1));
         made.push(scene.world.heap.host().and_then(HostHeap::identity).unwrap().pool().stats());
@@ -2471,6 +2487,7 @@ fn pc_native_stores_through_tables_outside_the_fed_heap_come_back_to_title_memor
         } else {
             rig.fill_tables(&mut state, &views);
             assert!(state.bind(&list, rig.pipeline, false));
+            after_earlier_stores(&list);
             unsafe { list.list().DrawInstanced(3, 1, 0, 0) };
         }
     }

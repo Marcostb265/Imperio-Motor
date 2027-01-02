@@ -35,6 +35,7 @@ mod design;
 #[cfg(windows)]
 mod desktop;
 mod feedback;
+pub mod headless;
 mod launching;
 mod legacy_cache;
 mod mod_slots;
@@ -57,8 +58,7 @@ use mods_view::ModFilter;
 pub(crate) use native_setup_view::{
     CapabilityBadge, NATIVE_SETUP_BROWSE_SOURCE, NATIVE_SETUP_CHOOSE_INSTALL,
     NATIVE_SETUP_CHOOSE_SOURCE, NATIVE_SETUP_MOVE_INSTALL, NATIVE_SETUP_PLAY, NATIVE_SETUP_RESUME,
-    NATIVE_SETUP_RETRY, NATIVE_SETUP_START, NativeSetupViewState,
-    SetupStageStatus, SetupUiAction,
+    NATIVE_SETUP_RETRY, NATIVE_SETUP_START, NativeSetupViewState, SetupStageStatus, SetupUiAction,
 };
 use rows::{Kind, ROWS, Section};
 
@@ -951,7 +951,8 @@ impl AppState {
                 Ok(notice) => self.quarantine = notice,
                 Err(e) => self.log(&format!("Shader check failed: {e:#}")),
             }
-            if let Some(msg) = migrate::normalize_missing_shader_replace(&self.root, &mut self.cfg) {
+            if let Some(msg) = migrate::normalize_missing_shader_replace(&self.root, &mut self.cfg)
+            {
                 self.log(&msg);
                 self.save_quietly("Shader Replace switched to Auto");
                 let report = self.migration.get_or_insert_with(Default::default);
@@ -966,9 +967,8 @@ impl AppState {
             .game
             .as_deref()
             .is_some_and(discover::is_in_game_folder);
-        let setup = self.writable()
-            && !self.native_install()
-            && (!self.cfg.meta.setup_done || !playable);
+        let setup =
+            self.writable() && !self.native_install() && (!self.cfg.meta.setup_done || !playable);
         self.goto(if setup { Page::Setup(1) } else { Page::Home });
     }
 
@@ -1951,12 +1951,10 @@ impl AppState {
             STEAM if self.page == Page::Setup(3) => true,
             STEAM => self.writable() && idle && !self.steam.is_empty(),
             HOME_MODS_PILL => {
-                self.writable()
-                    || !(self.cfg.mods.clean_launch || self.mod_inv.mods_active(false))
+                self.writable() || !(self.cfg.mods.clean_launch || self.mod_inv.mods_active(false))
             }
-            MFG_INSTALL | MFG_DOWNLOAD | MFG_REMOVE | SM86_DOWNLOAD | SM86_INSTALL | SM86_REMOVE => {
-                self.writable() && !self.busy()
-            }
+            MFG_INSTALL | MFG_DOWNLOAD | MFG_REMOVE | SM86_DOWNLOAD | SM86_INSTALL
+            | SM86_REMOVE => self.writable() && !self.busy(),
             SM86_TOGGLE => self.enabled(rows::index("sm86_fg")) && !self.busy(),
             SM86_ENGINE => self.enabled(rows::index("sm86_fg_engine")) && !self.busy(),
             SM86_HUD => self.enabled(rows::index("sm86_fg_hud")) && !self.busy(),
@@ -2442,7 +2440,10 @@ impl AppState {
                 self.cfg.mods.last_vise_check_epoch = unix_now().max(0) as u64;
                 self.save_quietly("Checked VISE release");
                 let msg = if newer {
-                    format!("VISE v{} available · Select Update to install", info.version)
+                    format!(
+                        "VISE v{} available · Select Update to install",
+                        info.version
+                    )
                 } else {
                     format!("VISE is up to date (v{})", info.version)
                 };
@@ -2662,7 +2663,10 @@ impl AppState {
     fn sm86_controls_visible(&self) -> bool {
         self.live()
             && self.hw.vendor == Some(0x10de)
-            && matches!(self.hw.arch_name(), "turing" | "ampere" | "ada" | "blackwell")
+            && matches!(
+                self.hw.arch_name(),
+                "turing" | "ampere" | "ada" | "blackwell"
+            )
     }
 
     fn ensure_sm86_allowed(&self) -> Result<()> {
@@ -2687,15 +2691,19 @@ impl AppState {
         self.ensure_sm86_allowed()?;
         let root = self.root.clone();
         let cancel = updater::CancelToken::default();
-        self.start_update("Installing SM86 frame generation", Some(cancel.clone()), move |progress| {
-            let staged = stage(&root, &cancel, &mut |update| {
-                if let Ok(mut current) = progress.lock() {
-                    *current = update;
-                }
-            })?;
-            cancel.commit()?;
-            Ok(Job::Sm86Staged(staged))
-        })
+        self.start_update(
+            "Installing SM86 frame generation",
+            Some(cancel.clone()),
+            move |progress| {
+                let staged = stage(&root, &cancel, &mut |update| {
+                    if let Ok(mut current) = progress.lock() {
+                        *current = update;
+                    }
+                })?;
+                cancel.commit()?;
+                Ok(Job::Sm86Staged(staged))
+            },
+        )
     }
 
     pub fn install_sm86_file(&mut self, path: PathBuf) -> Result<()> {
@@ -2724,7 +2732,12 @@ impl AppState {
             sm86_fg::remove,
         )?;
         self.toast(
-            if removed { "Removed bin\\sm86" } else { "SM86 frame generation is not installed" }.into(),
+            if removed {
+                "Removed bin\\sm86"
+            } else {
+                "SM86 frame generation is not installed"
+            }
+            .into(),
             None,
         );
         Ok(())
@@ -2817,7 +2830,11 @@ impl AppState {
         &mut self,
         install: impl FnOnce(&Path) -> Result<&'static str>,
     ) -> Result<()> {
-        let replaces_sm86 = self.settings.get("graphics", "sm86_fg").and_then(LmbValue::as_str) == Some("on");
+        let replaces_sm86 = self
+            .settings
+            .get("graphics", "sm86_fg")
+            .and_then(LmbValue::as_str)
+            == Some("on");
         let name = self.update_installed(
             "Configured Streamline frame generation",
             "Could not update the MFG Unlocker",
@@ -2836,8 +2853,15 @@ impl AppState {
             },
             install,
         )?;
-        let suffix = if replaces_sm86 { " · SM86 frame generation turned off" } else { "" };
-        self.toast(format!("Installed MFG Unlocker · bin\\mfg\\{name}{suffix}"), None);
+        let suffix = if replaces_sm86 {
+            " · SM86 frame generation turned off"
+        } else {
+            ""
+        };
+        self.toast(
+            format!("Installed MFG Unlocker · bin\\mfg\\{name}{suffix}"),
+            None,
+        );
         Ok(())
     }
 
@@ -4446,7 +4470,11 @@ impl AppState {
                 Some(if installed { MFG_INSTALL } else { MFG_DOWNLOAD })
             }
             Item::Sm86Fg if self.writable() && !self.busy() => {
-                Some(if sm86_fg::is_installed(&self.root) { SM86_TOGGLE } else { SM86_DOWNLOAD })
+                Some(if sm86_fg::is_installed(&self.root) {
+                    SM86_TOGGLE
+                } else {
+                    SM86_DOWNLOAD
+                })
             }
             Item::Guard(_) | Item::Head(_) | Item::MfgUnlocker | Item::Sm86Fg => None,
         }

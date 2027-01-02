@@ -626,9 +626,7 @@ fn is_steam64_token(s: &str) -> bool {
 }
 
 fn is_identifier_canary(s: &str) -> bool {
-    s.len() >= 2
-        && !s.contains(['/', '\\', ':', '@', '='])
-        && !s.chars().any(char::is_whitespace)
+    s.len() >= 2 && !s.contains(['/', '\\', ':', '@', '=']) && !s.chars().any(char::is_whitespace)
 }
 
 impl PrivacyPolicy {
@@ -805,10 +803,8 @@ fn scan_text_value(
         regex::Regex::new(r#"(?i)(?:^|[^a-z0-9_])[a-z]:/[^\s"'<>|,;)\]}]+"#).unwrap()
     });
     static UNC_PATH_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::Regex::new(
-            r#"(?i)(?:^|[\s"'(=,;:{\[])\\\\(?:\?\\)?[a-z0-9._-]+\\[^\s"'<>|,;)\]}]+"#,
-        )
-        .unwrap()
+        regex::Regex::new(r#"(?i)(?:^|[\s"'(=,;:{\[])\\\\(?:\?\\)?[a-z0-9._-]+\\[^\s"'<>|,;)\]}]+"#)
+            .unwrap()
     });
     static STEAM64_BOUNDED_RE: LazyLock<regex::Regex> =
         LazyLock::new(|| regex::Regex::new(r"(?:^|[^0-9])7656119\d{10}(?:$|[^0-9])").unwrap());
@@ -922,9 +918,7 @@ fn is_schema_safe_json_field(entry_name: &str, key_path: &str, value: &str) -> b
             matches!(value, "x86-64-v3" | "znver5" | "alderlake" | "native")
         }
         ("logs/session.json" | "logs/session.json.prev", "image") => {
-            !value.contains(['/', '\\', ':'])
-                && value.ends_with(".exe")
-                && value.len() <= 64
+            !value.contains(['/', '\\', ':']) && value.ends_with(".exe") && value.len() <= 64
         }
         (_, path)
             if (path.ends_with("sha256")
@@ -1540,10 +1534,7 @@ pub fn build(plan: ReportPlan<'_>) -> Result<PathBuf> {
     build_for_launch(plan, None)
 }
 
-pub fn build_for_launch(
-    plan: ReportPlan<'_>,
-    target_launch_id: Option<&str>,
-) -> Result<PathBuf> {
+pub fn build_for_launch(plan: ReportPlan<'_>, target_launch_id: Option<&str>) -> Result<PathBuf> {
     let redactor = Redactor::for_root(plan.root);
     build_with_redactor(plan, target_launch_id, redactor)
 }
@@ -1564,7 +1555,11 @@ fn build_with_redactor(
 
     for (entry_name, p, is_primary) in [
         ("logs/play.log", session_files.play_log.clone(), true),
-        ("logs/play.log.err", session_files.play_log_err.clone(), true),
+        (
+            "logs/play.log.err",
+            session_files.play_log_err.clone(),
+            true,
+        ),
         ("logs/system.log", logs.join("system.log"), true),
         ("logs/launcher.log", logs.join("launcher.log"), true),
         ("logs/plugins.log", logs.join("plugins.log"), true),
@@ -1853,8 +1848,8 @@ fn build_with_redactor(
     let check = |name: &str, data: &[u8]| -> Result<()> {
         if name.starts_with("save/") {
             let patterns = blocked.as_ref().context("Unexpected save entry")?;
-            if let Err(err) = save::scan(name.as_bytes(), patterns)
-                .and_then(|_| save::scan(data, patterns))
+            if let Err(err) =
+                save::scan(name.as_bytes(), patterns).and_then(|_| save::scan(data, patterns))
             {
                 launch::launcher_log(
                     root,
@@ -2382,14 +2377,17 @@ fn native_installs_report_setup_state_without_personal_paths() -> Result<()> {
     Ok(())
 }
 
-
 #[test]
 fn typed_privacy_rules_pass_all_four_false_positives_and_block_real_leaks() -> Result<()> {
     // 1. "moonshot" username colliding with schema-validated build.json release tag
     let build_json = br#"{"launcher":"0.8.3","release":"v0.8.3-moonshot","sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}"#;
     assert_eq!(scan_entry("build.json", build_json, &["moonshot"]), Ok(()));
     assert_eq!(
-        scan_entry("logs/play.log", b"build=v0.8.3-moonshot ready\n", &["moonshot"]),
+        scan_entry(
+            "logs/play.log",
+            b"build=v0.8.3-moonshot ready\n",
+            &["moonshot"]
+        ),
         Ok(())
     );
     // Real username leak outside version tag or schema field MUST block as LocalAccount.
@@ -2401,7 +2399,11 @@ fn typed_privacy_rules_pass_all_four_false_positives_and_block_real_leaks() -> R
     // 2. Generic "admin" in "run as admin" must pass, while real user=admin / path must block.
     assert!(!include_canary("USERNAME", "admin"));
     assert_eq!(
-        scan_entry("logs/play.log.err", b"Please run as admin to update driver\n", &["admin"]),
+        scan_entry(
+            "logs/play.log.err",
+            b"Please run as admin to update driver\n",
+            &["admin"]
+        ),
         Ok(())
     );
     assert_eq!(
@@ -2434,15 +2436,27 @@ fn typed_privacy_rules_pass_all_four_false_positives_and_block_real_leaks() -> R
         Ok(())
     );
     assert_eq!(
-        scan_entry("logs/play.log", b"userdata/123456789/config\n", &steam_canaries),
+        scan_entry(
+            "logs/play.log",
+            b"userdata/123456789/config\n",
+            &steam_canaries
+        ),
         Err(PrivacyRule::SteamAccount)
     );
     assert_eq!(
-        scan_entry("logs/play.log", b"steam_account=123456789\n", &steam_canaries),
+        scan_entry(
+            "logs/play.log",
+            b"steam_account=123456789\n",
+            &steam_canaries
+        ),
         Err(PrivacyRule::SteamAccount)
     );
     assert_eq!(
-        scan_entry("logs/play.log", b"steam64=76561198083722517\n", &steam_canaries),
+        scan_entry(
+            "logs/play.log",
+            b"steam64=76561198083722517\n",
+            &steam_canaries
+        ),
         Err(PrivacyRule::SteamAccount)
     );
     assert_eq!(
@@ -2478,7 +2492,11 @@ fn typed_privacy_rules_pass_all_four_false_positives_and_block_real_leaks() -> R
 
     // 5. Real credentials must block as Credential.
     assert_eq!(
-        scan_entry("logs/play.log", b"Authorization: Bearer topsecretvalue\n", &[]),
+        scan_entry(
+            "logs/play.log",
+            b"Authorization: Bearer topsecretvalue\n",
+            &[]
+        ),
         Err(PrivacyRule::Credential)
     );
     assert_eq!(
@@ -2519,8 +2537,14 @@ fn privacy_block_logs_entry_and_rule_without_secret_value() -> Result<()> {
     let diag = fs::read_to_string(root.join("logs/launcher.log"))?;
     assert!(diag.contains("entry=logs/play.log"), "{diag}");
     assert!(diag.contains("rule=LocalAccount"), "{diag}");
-    assert!(!diag.contains(secret), "secret leaked to launcher.log: {diag}");
-    assert!(!diag.contains("crash line mentioning"), "raw line leaked: {diag}");
+    assert!(
+        !diag.contains(secret),
+        "secret leaked to launcher.log: {diag}"
+    );
+    assert!(
+        !diag.contains("crash line mentioning"),
+        "raw line leaked: {diag}"
+    );
     Ok(())
 }
 
@@ -2655,8 +2679,14 @@ fn glued_username_and_host_are_redacted_while_false_positives_pass() -> Result<(
         let mut contents = String::new();
         file.read_to_string(&mut contents)?;
         let lower = contents.to_ascii_lowercase();
-        assert!(!lower.contains(user), "username leaked in {name}: {contents}");
-        assert!(!lower.contains(host), "hostname leaked in {name}: {contents}");
+        assert!(
+            !lower.contains(user),
+            "username leaked in {name}: {contents}"
+        );
+        assert!(
+            !lower.contains(host),
+            "hostname leaked in {name}: {contents}"
+        );
     }
     Ok(())
 }
@@ -2689,7 +2719,15 @@ fn report_redacts_quoted_credentials() -> Result<()> {
 
 #[test]
 fn scanner_blocks_nt_device_wsl_home_and_prefixed_token_keys() {
-    let nt_device = ["", "Device", "HarddiskVolume3", "Users", "alexm", "save.dat"].join("\\");
+    let nt_device = [
+        "",
+        "Device",
+        "HarddiskVolume3",
+        "Users",
+        "alexm",
+        "save.dat",
+    ]
+    .join("\\");
     let wsl_home = ["", "mnt", "c", "Users", "alexm", "file.txt"].join("/");
     assert_eq!(
         scan_entry("logs/play.log", nt_device.as_bytes(), &[]),
@@ -2720,11 +2758,7 @@ fn scanner_blocks_nt_device_wsl_home_and_prefixed_token_keys() {
         Err(PrivacyRule::Credential)
     );
     assert_eq!(
-        scan_entry(
-            "build.json",
-            br#"{"auth":"refresh_token=xyz987"}"#,
-            &[]
-        ),
+        scan_entry("build.json", br#"{"auth":"refresh_token=xyz987"}"#, &[]),
         Err(PrivacyRule::Credential)
     );
 }

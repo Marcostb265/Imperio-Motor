@@ -365,8 +365,7 @@ impl FakeTools {
                     && found[20].to_string() == call.value("--level").unwrap()
             });
             if !force
-                && (keeps_header
-                    || fs::read_to_string(&pack).is_ok_and(|found| found == wanted))
+                && (keeps_header || fs::read_to_string(&pack).is_ok_and(|found| found == wanted))
             {
                 call.out(&format!("kept {relative}"));
             } else {

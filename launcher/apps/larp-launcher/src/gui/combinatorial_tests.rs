@@ -273,7 +273,8 @@ fn the_legacy_audio_clamp_starts_off_and_stays_saved_where_the_game_reads_it() -
     let root = dir.path();
     installation(root)?;
     let clamp = key("legacy_audio_clamp");
-    let on_disk = || -> Result<LmbDoc> { Ok(LmbDoc::parse(&fs::read_to_string(root.join("lmb.toml"))?)) };
+    let on_disk =
+        || -> Result<LmbDoc> { Ok(LmbDoc::parse(&fs::read_to_string(root.join("lmb.toml"))?)) };
     let mut a = open(root)?;
     assert_eq!(ROWS[clamp].value(&a.cfg.document()), "off");
     assert_eq!(ROWS[clamp].help, "Takes effect on game restart.");
@@ -281,13 +282,19 @@ fn the_legacy_audio_clamp_starts_off_and_stays_saved_where_the_game_reads_it() -
     a.commit()?;
     a.set_row(key("boot_hint"), "off")?;
     a.commit()?;
-    assert_eq!(on_disk()?.get("audio", "legacy_audio_clamp"), Some(&LmbValue::Bool(true)));
+    assert_eq!(
+        on_disk()?.get("audio", "legacy_audio_clamp"),
+        Some(&LmbValue::Bool(true))
+    );
     drop(a);
     let mut a = open(root)?;
     assert_eq!(ROWS[clamp].value(&a.cfg.document()), "on");
     a.set_row(clamp, "off")?;
     a.commit()?;
-    assert_ne!(on_disk()?.get("audio", "legacy_audio_clamp"), Some(&LmbValue::Bool(true)));
+    assert_ne!(
+        on_disk()?.get("audio", "legacy_audio_clamp"),
+        Some(&LmbValue::Bool(true))
+    );
     Ok(())
 }
 
@@ -346,12 +353,7 @@ fn templates_apply_detect_custom_and_round_trip_portably() -> Result<()> {
     let exported = dir.path().join("portable.toml");
     a.export_preset_file(exported.clone())?;
     let export = fs::read_to_string(&exported)?;
-    for token in [
-        "my-cache",
-        "monitor =",
-        "[updates]",
-        "[overrides]",
-    ] {
+    for token in ["my-cache", "monitor =", "[updates]", "[overrides]"] {
         assert!(!export.contains(token), "{token}");
     }
     assert!(presets::import_preset(&export)?.stripped_keys.is_empty());
@@ -806,7 +808,11 @@ fn fg_camera_sits_beside_frame_generation_with_named_choices_and_saves() -> Resu
     assert_eq!(key("fg_multiplier"), key("fg_backend") + 1);
     assert_eq!(ROWS[camera].section, Section::Core);
     assert_eq!(ROWS[camera].title, "FG camera mode");
-    assert!(ROWS[key("path_tracing")].about.contains("Requires DLSS Ray Reconstruction"));
+    assert!(
+        ROWS[key("path_tracing")]
+            .about
+            .contains("Requires DLSS Ray Reconstruction")
+    );
     assert_eq!(
         a.choices(camera),
         [
@@ -1381,8 +1387,13 @@ fn sm86_archive() -> (Vec<u8>, String, Vec<(String, String)>) {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let mut files = Vec::new();
     for (name, _) in sm86_fg::RELEASE.files {
-        let bytes = if name.ends_with(".dll") { mfg_dll() } else { b"[General]\r\n".to_vec() };
-        zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+        let bytes = if name.ends_with(".dll") {
+            mfg_dll()
+        } else {
+            b"[General]\r\n".to_vec()
+        };
+        zip.start_file(*name, zip::write::SimpleFileOptions::default())
+            .unwrap();
         zip.write_all(&bytes).unwrap();
         files.push((name.to_string(), sha(&bytes)));
     }
@@ -1396,9 +1407,16 @@ fn stage_sm86_fixture(a: &mut AppState) -> Result<()> {
     let picked = a.root.join("picked-sm86.zip");
     fs::write(&picked, zip)?;
     a.stage_sm86(move |root, cancel, progress| {
-        let files: Vec<_> = files.iter().map(|(n, h)| (n.as_str(), h.as_str())).collect();
-        sm86_fg::Sm86Release { url: "", archive_sha256: &archive_sha256, files: &files }
-            .stage_zip(root, &picked, cancel, progress)
+        let files: Vec<_> = files
+            .iter()
+            .map(|(n, h)| (n.as_str(), h.as_str()))
+            .collect();
+        sm86_fg::Sm86Release {
+            url: "",
+            archive_sha256: &archive_sha256,
+            files: &files,
+        }
+        .stage_zip(root, &picked, cancel, progress)
     })
 }
 
@@ -1461,7 +1479,10 @@ fn sm86_install_toggles_and_removal_drive_the_saved_settings() -> Result<()> {
     click(&mut a, SM86_ENGINE)?;
     assert_eq!(graphics_text(&a, "sm86_fg_engine"), Some("xess"));
     click(&mut a, SM86_HUD)?;
-    assert_eq!(a.settings.get("graphics", "sm86_fg_hud"), Some(&LmbValue::Bool(true)));
+    assert_eq!(
+        a.settings.get("graphics", "sm86_fg_hud"),
+        Some(&LmbValue::Bool(true))
+    );
     click(&mut a, SM86_TOGGLE)?;
     assert_eq!(graphics_text(&a, "sm86_fg"), Some("off"));
     assert_eq!(a.pipeline.sm86_fg.effective, "off");
@@ -1472,7 +1493,12 @@ fn sm86_install_toggles_and_removal_drive_the_saved_settings() -> Result<()> {
     confirm_click(&mut a, SM86_REMOVE)?;
     assert!(!root.join("bin/sm86").exists());
     let document = saved(&a)?.document();
-    assert_eq!(document.get("graphics", "sm86_fg").and_then(LmbValue::as_str), Some("off"));
+    assert_eq!(
+        document
+            .get("graphics", "sm86_fg")
+            .and_then(LmbValue::as_str),
+        Some("off")
+    );
     frame(&mut a)?;
     assert!(!parts(&a, SM86_DOWNLOAD).is_empty() && parts(&a, SM86_REMOVE).is_empty());
     Ok(())
@@ -1525,13 +1551,25 @@ fn sm86_and_mfg_unlocker_replace_each_other_and_explain_missing_streamline() -> 
     a.install_mfg_unlocker_file(picked)?;
     assert_eq!(graphics_text(&a, "sm86_fg"), Some("off"));
     assert_eq!(a.pipeline.mfg_unlocker.effective, "on");
-    assert!(a.message.contains("SM86 frame generation turned off"), "{}", a.message);
+    assert!(
+        a.message.contains("SM86 frame generation turned off"),
+        "{}",
+        a.message
+    );
 
     a.activate(SM86_TOGGLE, 1, None)?;
     fs::remove_file(root.join("bin/streamline/sl.pcl.dll"))?;
     a.recheck();
-    let guard = a.guardrails.iter().position(|guard| guard.id == "sm86_fg").unwrap();
+    let guard = a
+        .guardrails
+        .iter()
+        .position(|guard| guard.id == "sm86_fg")
+        .unwrap();
     assert!(a.guardrails[guard].detail.contains("bin/streamline"));
-    assert!(a.items().windows(2).any(|pair| pair == [Item::Sm86Fg, Item::Guard(guard)]));
+    assert!(
+        a.items()
+            .windows(2)
+            .any(|pair| pair == [Item::Sm86Fg, Item::Guard(guard)])
+    );
     Ok(())
 }

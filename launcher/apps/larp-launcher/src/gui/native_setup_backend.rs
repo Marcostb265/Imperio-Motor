@@ -448,12 +448,15 @@ impl AppState {
         self.commit_edits(false)?;
         self.flush()?;
         let root = self.root.clone();
-        self.start("Copying the launcher to the new install folder", move |copied| {
-            setup::copy_install(&root, &source, &target, &mut |files| {
-                copied.store(files, Ordering::Relaxed)
-            })
-            .map(Job::InstallMoved)
-        })
+        self.start(
+            "Copying the launcher to the new install folder",
+            move |copied| {
+                setup::copy_install(&root, &source, &target, &mut |files| {
+                    copied.store(files, Ordering::Relaxed)
+                })
+                .map(Job::InstallMoved)
+            },
+        )
     }
 
     pub(super) fn native_setup_intent(&mut self, action: SetupUiAction) -> Result<()> {

@@ -1385,6 +1385,7 @@ fn engine(
                 categories: base + p.categories,
                 pause: base + p.pause,
                 pressure: base + p.pressure,
+                save_buffers: p.save_buffers.map(|at| base + at),
             },
             larp_hle::modules::dstorage::destination_in_flight,
             budget,
@@ -1982,7 +1983,9 @@ fn controller(image: &LoadedImage, t: &mut Targets, o: &Originals, values: &mut 
     })?;
     values[21] = pad::radio_on() as u64;
     values[22] = pad::route_six() as u64;
-    values[23] = pad::SPEAKER.load(Acquire) as u64;
+    // Keep the native send callback reachable after a live off -> on change.
+    // speaker() checks speaker_live() at the actual send, including mute.
+    values[23] = 1;
     Ok(Some(setting))
 }
 

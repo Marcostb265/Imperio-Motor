@@ -858,8 +858,7 @@ pub fn decode_crash(exit_code: i32, root: &Path, gpu_vendor: &str) -> CrashDiagn
         .and_then(|p| read(&p, 65536).ok())
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
     let mods_active = session_json.as_ref().is_some_and(|v| {
-        v["mods_active"].as_bool().unwrap_or(false)
-            && !v["clean_launch"].as_bool().unwrap_or(false)
+        v["mods_active"].as_bool().unwrap_or(false) && !v["clean_launch"].as_bool().unwrap_or(false)
     });
     let launch_id = session_json
         .as_ref()

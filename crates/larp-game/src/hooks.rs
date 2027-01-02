@@ -749,6 +749,12 @@ pub struct StreamPager {
     /// breaks into the debugger over a starved pool while the byte is over 1.
     pub pause: usize,
     pub pressure: usize,
+    /// The two requests of the buffers the title saves the game into: the
+    /// save's own and the one it is packed into. Each keeps its streaming
+    /// handle at +4, the frame it is given up at (100 after it was asked
+    /// for) at +8, its memory at +0x10, its whole size at +0x20 and at +0x24
+    /// whether it comes from the pool.
+    pub save_buffers: [usize; 2],
     /// `g_mem_pager_window_A_prereserved` and
     /// `g_mem_pager_window_size_prereserved`: the windows the boot reserved
     /// (`xmem_init_memtype_heaps`), whose size overrides the init's argument.
@@ -1608,6 +1614,9 @@ const HOOKS: &[Hooks] = &[Hooks {
         // +0x2226990/+0x22269A0); the kind 2 request at +0x23D5232.
         pause: 0x744_6278,
         pressure: 0x745_5E68,
+        // Asked for at title+0x289B5C0, looked at and given up at
+        // +0x289B630, both from the save's steps at +0x289A590.
+        save_buffers: [0x78B_24B8, 0x78C_CD88],
         prereserved: 0x71B_F970,
         prereserved_size: 0x71B_F980,
         window_a: 0x9E1_DAC0,
@@ -2291,7 +2300,6 @@ const HOOKS: &[Hooks] = &[Hooks {
             weather_mutex: 0xAB4_5E60,
             atmos_preset_mgr_ptr: 0x856_E340,
             on_mission_flag: 0x9E4_0E38,
-            clock_paused_flag: 0x7F0_28B3,
             clock: 0xAB5_CDC0,
             frame_dt: 0xABB_EF4C,
             clock_time_scale: 0xAB4_9E78,
@@ -2542,7 +2550,6 @@ pub struct WeatherGlobals {
     pub weather_mutex: usize,
     pub atmos_preset_mgr_ptr: usize,
     pub on_mission_flag: usize,
-    pub clock_paused_flag: usize,
     pub clock: usize,
     pub frame_dt: usize,
     pub clock_time_scale: usize,

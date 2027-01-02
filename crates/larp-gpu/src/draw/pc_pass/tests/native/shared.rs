@@ -682,6 +682,7 @@ fn pc_native_bank_only_cbv_rescues_and_invalidates_across_published_ended_and_fa
     let (list, mut state) = scene.list();
     let dispatch_same = |list: &HostList, state: &mut State| {
         assert!(state.bind(list, pipeline, true));
+        after_earlier_stores(&list);
         unsafe { list.list().Dispatch(1, 1, 1) };
     };
     let mut places = Vec::new();
@@ -896,11 +897,13 @@ fn pc_native_wide_published_constant_early_return_captures_generation() {
     scene.world.buffer(scene.world.handle(OTHER), false, scene.fed + 0x2100, 16, UINT);
     assert!(pc.published().revision() > before);
     assert!(state.bind(&list, pipeline, true));
+    after_earlier_stores(&list);
     unsafe { list.list().Dispatch(1, 1, 1) };
     assert_eq!(counted(&state, &RESCUES), [1, 0, 0, 0, 1, 0, 0], "wide published Fact::CONSTANT rescues");
 
     scene.world.constants(scene.world.handle(WIDE_SLOT), scene.fed + AT[1], LISTED_BYTES);
     assert!(state.bind(&list, pipeline, true));
+    after_earlier_stores(&list);
     unsafe { list.list().Dispatch(1, 1, 1) };
     assert_eq!(counted(&state, &RESCUES), [1, 0, 1, 0, 1, 0, 1], "overwriting wide published Fact::CONSTANT invalidates");
     assert_eq!((reasons(&state), checks(&state)), (vec![], checked(3)));

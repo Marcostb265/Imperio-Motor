@@ -80,7 +80,9 @@ impl AppState {
     }
 
     pub(super) fn conflict_for(&self, hit: u32) -> Option<&ModConflict> {
-        let key = self.conflict_slots.key(hit.checked_sub(MOD_CONFLICT_FIX)?)?;
+        let key = self
+            .conflict_slots
+            .key(hit.checked_sub(MOD_CONFLICT_FIX)?)?;
         self.mod_inv
             .conflicts
             .iter()
@@ -189,7 +191,8 @@ impl AppState {
 
         let (sub_text, sub_color) = match &self.mod_inv.vise {
             ViseStatus::NotInstalled if has_needs_vise => (
-                "Installed scripts or plugins need VISE. Select Install VISE to use them.".to_string(),
+                "Installed scripts or plugins need VISE. Select Install VISE to use them."
+                    .to_string(),
                 AMBER,
             ),
             ViseStatus::NotInstalled => (
@@ -213,7 +216,8 @@ impl AppState {
                 }
             }
             ViseStatus::Paused { .. } => (
-                "VISE is paused (xinput1_4.dll.off). Scripts and plugins will not load.".to_string(),
+                "VISE is paused (xinput1_4.dll.off). Scripts and plugins will not load."
+                    .to_string(),
                 AMBER,
             ),
             ViseStatus::ForeignProxy => (
@@ -294,11 +298,25 @@ impl AppState {
                 let sw_y = r.y + 104.;
                 let master_r = Rect::new(r.x + 16., sw_y, 228., 36.);
                 let master_on = self.mod_inv.vise_active();
-                self.toggle_row(p, MOD_VISE_MASTER, master_r, "VISE Loader", master_on, false);
+                self.toggle_row(
+                    p,
+                    MOD_VISE_MASTER,
+                    master_r,
+                    "VISE Loader",
+                    master_on,
+                    false,
+                );
 
                 if let Some(menu_on) = self.mod_inv.vise_menu_enabled {
                     let menu_r = Rect::new(master_r.right() + 12., sw_y, 270., 36.);
-                    self.toggle_row(p, MOD_VISE_MENU, menu_r, "Trainer Menu (F4)", menu_on, false);
+                    self.toggle_row(
+                        p,
+                        MOD_VISE_MENU,
+                        menu_r,
+                        "Trainer Menu (F4)",
+                        menu_on,
+                        false,
+                    );
                 }
             }
         }
@@ -363,9 +381,7 @@ impl AppState {
         let total = visible.len() as f32 * MODS_ROW_STRIDE;
         self.scroll_max = (total - view).max(0.);
 
-        if std::mem::take(&mut self.reveal)
-            && (MOD_ITEM_BASE..MOD_ITEM_END).contains(&self.focus)
-        {
+        if std::mem::take(&mut self.reveal) && (MOD_ITEM_BASE..MOD_ITEM_END).contains(&self.focus) {
             let target_idx = self.mod_index(self.focus);
             if let Some(vis_pos) = visible.iter().position(|&idx| Some(idx) == target_idx) {
                 let row_top = vis_pos as f32 * MODS_ROW_STRIDE;
@@ -645,7 +661,14 @@ impl AppState {
                     );
                 }
             } else {
-                label(p, "Mod Inspector", ir.x + 16., ir.y + 32., font::BODY, WHITE);
+                label(
+                    p,
+                    "Mod Inspector",
+                    ir.x + 16.,
+                    ir.y + 32.,
+                    font::BODY,
+                    WHITE,
+                );
                 p.wrap(
                     "Select a mod to inspect its folder, size, loader, and tips.",
                     ir.x + 16.,
@@ -676,7 +699,12 @@ impl AppState {
         ];
         for (i, (id, txt)) in dirs.iter().enumerate() {
             let (col, row) = ((i % 2) as f32, (i / 2) as f32);
-            let br = Rect::new(qf.x + 16. + col * 182., qf.y + 28. + row * 34., 174., BTN_SM);
+            let br = Rect::new(
+                qf.x + 16. + col * 182.,
+                qf.y + 28. + row * 34.,
+                174.,
+                BTN_SM,
+            );
             self.button(p, *id, br, txt, false);
         }
     }

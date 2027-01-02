@@ -3006,6 +3006,12 @@ fn create() -> windows::core::Result<Host> {
         let is_amd = vendor_id == Some(AMD_VENDOR_ID);
         larp_shader::emit::set_host_amd(is_amd);
         if is_amd {
+            let device_id = adapter.as_ref().and_then(|a| a.GetDesc1().ok()).map_or(0, |d| d.DeviceId);
+            if native && rx_6000_leaves_at_kills(device_id, std::env::var("LARP_NO_LIVE_QUADS").ok().as_deref()) {
+                // SAFETY: called during host device init before shader translation or
+                // `shader_cache::host_profile()` reads `LARP_NO_LIVE_QUADS`.
+                std::env::set_var("LARP_NO_LIVE_QUADS", "all");
+            }
             if let Some(updated) = amd_default_opt_active(vendor_id, std::env::var("LARP_OPT_ACTIVE").ok().as_deref()) {
                 // SAFETY: called during host device init before shader translation or
                 // `shader_cache::host_profile()` reads `LARP_OPT_ACTIVE`.
@@ -28280,8 +28286,28 @@ impl Borderless {
     }
 }
 
-/// Makes `hwnd` a borderless window over the monitor it is on, or, if it
-/// is one, puts back its frame, place and size. On the window's thread.
+/// Whether `switch_borderless` has already applied the startup `LARP_MONITOR`
+/// override once; subsequent manual Alt+Enter toggles respect the monitor the
+/// user moved the window onto.
+static CHOSEN_MONITOR_APPLIED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Selects the monitor handle and desktop rect for entering borderless mode:
+/// on the initial borderless entry, prefers the monitor chosen via `LARP_MONITOR`
+/// when valid, otherwise falls back to the monitor the window currently sits on.
+fn borderless_monitor_target(
+    use_chosen: bool,
+    chosen: Option<(isize, RECT)>,
+    fallback: Option<(isize, RECT)>,
+) -> Option<(isize, RECT)> {
+    chosen
+        .filter(|_| use_chosen)
+        .filter(|(_, rect)| rect.right > rect.left && rect.bottom > rect.top)
+        .or(fallback)
+}
+
+/// Makes `hwnd` a borderless window over the chosen monitor (or the one it is
+/// on), or, if it is one, puts back its frame, place and size. On the window's thread.
 fn switch_borderless(hwnd: HWND) {
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
     let _dpi = PerMonitorDpiAwareness::enter();
@@ -28306,11 +28332,27 @@ fn switch_borderless(hwnd: HWND) {
             return;
         }
         let mut placement = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        let use_chosen = !CHOSEN_MONITOR_APPLIED.swap(true, Ordering::AcqRel);
+        let chosen = if use_chosen {
+            crate::monitor::chosen_target().and_then(|(hm, _)| {
+                let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+                GetMonitorInfoW(hm, &mut info)
+                    .as_bool()
+                    .then_some((hm.0 as isize, info.rcMonitor))
+            })
+        } else {
+            None
+        };
         let mut monitor = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        let on = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        if GetWindowPlacement(hwnd, &mut placement).is_err()
-            || !GetMonitorInfoW(on, &mut monitor).as_bool()
-        {
+        let fallback_on = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let fallback = GetMonitorInfoW(fallback_on, &mut monitor)
+            .as_bool()
+            .then_some((fallback_on.0 as isize, monitor.rcMonitor));
+        let Some((on_raw, monitor_rect)) = borderless_monitor_target(use_chosen, chosen, fallback) else {
+            tracing::warn!("Alt+Enter: the window's place or its monitor is not known; the window stays as it is");
+            return;
+        };
+        if GetWindowPlacement(hwnd, &mut placement).is_err() {
             tracing::warn!("Alt+Enter: the window's place or its monitor is not known; the window stays as it is");
             return;
         }
@@ -28320,7 +28362,7 @@ fn switch_borderless(hwnd: HWND) {
         let edges = (WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE).0 as isize;
         SetWindowLongPtrW(hwnd, GWL_STYLE, style & !frame);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style & !edges);
-        let place = place_borderless(hwnd, monitor.rcMonitor, true);
+        let place = place_borderless(hwnd, monitor_rect, true);
         if DISPLAY_MODE_STATE.load(Ordering::Relaxed) != crate::qa_remote::DISPLAY_FULLSCREEN {
             DISPLAY_MODE_STATE.store(crate::qa_remote::DISPLAY_BORDERLESS, Ordering::Release);
         }
@@ -28331,7 +28373,7 @@ fn switch_borderless(hwnd: HWND) {
             placement,
             topmost: place.topmost,
             letterboxed: place.letterboxed,
-            monitor: on.0 as isize,
+            monitor: on_raw,
         });
         tracing::debug!(
             left = place.at[0],
@@ -28549,6 +28591,34 @@ mod alt_enter_tests {
 
     fn a_window_before() -> Windowed {
         Windowed { hwnd: 1, style: 0, ex_style: 0, placement: WINDOWPLACEMENT::default(), topmost: false, letterboxed: false, monitor: 0 }
+    }
+
+    #[test]
+    fn borderless_target_prefers_chosen_secondary_monitor_over_primary() {
+        let primary = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let secondary = RECT { left: 1920, top: 0, right: 5760, bottom: 2160 };
+        let empty = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+
+        let (hm, rect) = borderless_monitor_target(true, Some((2, secondary)), Some((1, primary)))
+            .expect("chosen secondary monitor");
+        assert_eq!((hm, rect.left, rect.top, rect.right, rect.bottom), (2, 1920, 0, 5760, 2160));
+        let place = borderless_place(rect, [3840, 2160], true, false);
+        assert_eq!((place.at, place.size, place.letterboxed), ([1920, 0], [3840, 2160], false));
+
+        // Subsequent manual Alt+Enter toggles (`use_chosen = false`) follow the window's current monitor.
+        let (hm_manual, rect_manual) =
+            borderless_monitor_target(false, Some((2, secondary)), Some((1, primary)))
+                .expect("manual fallback");
+        assert_eq!((hm_manual, rect_manual.right, rect_manual.bottom), (1, 1920, 1080));
+
+        // Unset or degenerate chosen rect falls back to the window's current monitor.
+        let (hm_fb, rect_fb) =
+            borderless_monitor_target(true, None, Some((1, primary))).expect("fallback");
+        assert_eq!((hm_fb, rect_fb.right, rect_fb.bottom), (1, 1920, 1080));
+        let (hm_empty, rect_empty) =
+            borderless_monitor_target(true, Some((2, empty)), Some((1, primary)))
+                .expect("empty fallback");
+        assert_eq!((hm_empty, rect_empty.right, rect_empty.bottom), (1, 1920, 1080));
     }
 
     #[test]
@@ -29141,6 +29211,18 @@ fn amd_default_opt_active(vendor_id: Option<u32>, current: Option<&str>) -> Opti
     }
 }
 
+/// Whether an AMD card of PCI device id `device` takes every pixel program with its killed
+/// lanes leaving at the kill (`LARP_NO_LIVE_QUADS=all`): a discrete RDNA 2 card (RX 6000),
+/// whose Windows driver removes the device on entering the world at programs outside the
+/// built-in list too. The ranges are those of Linux's `amdgpu`: Navi 21, 22 and 23
+/// (`0x73A0`-`0x73FF`, but for the RDNA 3 RX 7600M XT, `0x73F0`) and Navi 24
+/// (`0x7420`-`0x743F`). A choice of the player's own (`current`) stands.
+/// After PR 874 of larp-more-better (davemathews12, GPL-3.0-or-later).
+fn rx_6000_leaves_at_kills(device: u32, current: Option<&str>) -> bool {
+    let unset = current.is_none_or(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "default"));
+    unset && device != 0x73F0 && matches!(device, 0x73A0..=0x73FF | 0x7420..=0x743F)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CopySubmissionPath {
     SingleListGlobalBarrier,
@@ -29184,6 +29266,24 @@ mod copy_enhanced_barrier_tests {
 
     const NVIDIA_VENDOR_ID: u32 = 0x10de;
     const INTEL_VENDOR_ID: u32 = 0x8086;
+
+    #[test]
+    fn only_rx_6000_cards_leave_at_every_kill_and_a_choice_stands() {
+        use super::rx_6000_leaves_at_kills;
+        // RX 6900 XT, 6700 XT, 6600 XT, 6500 XT.
+        for device in [0x73BF, 0x73DF, 0x73FF, 0x743F] {
+            for current in [None, Some(""), Some(" Default ")] {
+                assert!(rx_6000_leaves_at_kills(device, current), "{device:#x} {current:?}");
+            }
+            for current in ["0", "off", "all", "43fc2af1f70920f1"] {
+                assert!(!rx_6000_leaves_at_kills(device, Some(current)), "{device:#x} {current}");
+            }
+        }
+        // RX 5700 XT, 7600M XT, 7900 XTX, 9070 XT and a Steam Deck.
+        for device in [0x731F, 0x73F0, 0x744C, 0x7550, 0x163F] {
+            assert!(!rx_6000_leaves_at_kills(device, None), "{device:#x}");
+        }
+    }
 
     #[test]
     fn amd_default_opt_active_disables_mesh_f16_sram_on_amd_only() {

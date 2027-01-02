@@ -1119,11 +1119,24 @@ fn resolve_nr(intent: &PipelineIntent, caps: &SystemCaps, dlss: bool) -> Feature
 /// Resolve settings against an already collected capability snapshot.
 pub fn resolve_pipeline(intent: &PipelineIntent, caps: &SystemCaps) -> EffectivePipeline {
     let upscale_token = intent.upscaler.as_str();
-    let mut upscaler = if intent.upscaler == Upscaler::Dlss && !caps.rtx() {
-        FeatureTruth::blocked(
+    // Imperio: DLSS is the default, so a card without it used to run with no upscaler and no
+    // generated frames at all. FSR runs on every card; the saved setting is left as it is.
+    let fsr_instead = intent.upscaler == Upscaler::Dlss && !caps.rtx();
+    let without_dlss;
+    let intent = if fsr_instead {
+        without_dlss = PipelineIntent {
+            upscaler: Upscaler::Fsr,
+            ..intent.clone()
+        };
+        &without_dlss
+    } else {
+        intent
+    };
+    let mut upscaler = if fsr_instead {
+        FeatureTruth::resolved(
             upscale_token,
-            "Select FSR or XeSS. DLSS requires an NVIDIA RTX GPU",
-            intent.fix(UPSCALER, FixPatch::SetUpscaler(Upscaler::Fsr)),
+            Upscaler::Fsr.as_str(),
+            Some("DLSS requires an NVIDIA RTX GPU. FSR is used instead"),
         )
     } else {
         FeatureTruth::resolved(upscale_token, upscale_token, None)

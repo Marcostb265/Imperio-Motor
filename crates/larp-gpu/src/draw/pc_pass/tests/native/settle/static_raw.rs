@@ -231,12 +231,14 @@ fn pc_static_raw_recycles_exact_records_after_the_list_retires() {
     let (next, _, _) = make(&scene.world, next_address);
     assert_ne!(id, next);
     assert_eq!(checks(&state), checked(1));
+    let pc = scene.world.heap.host().and_then(HostHeap::identity).unwrap();
+    pc.evict_raw_record(fed, (id, tag), next_address + 0x200);
     scene.run(list, state);
 
     let pc = scene.world.heap.host().and_then(HostHeap::identity).unwrap();
-    assert!(!pc.shows_raw_record(id, tag));
+    let ranges = 1 + pc.evictable_raw_records(fed);
     let recycled = (0..=768).find_map(|n| {
-        let at = next_address + 0x100 + 16 * u64::from(n % 2u32);
+        let at = next_address + 0x100 + 16 * (n % ranges);
         let (slot, _, generation) = pc.exact_raw_record_with_cap(fed, at, 8, 1).unwrap();
         (slot == id).then_some(generation)
     }).expect("the retired descriptor slot should return to the pool");

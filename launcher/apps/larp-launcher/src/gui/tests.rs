@@ -333,7 +333,10 @@ fn startup_movies_choices_keep_the_legacy_intro_default() {
     assert_eq!(row.get(&cfg), "off");
     let old = LmbConfig::parse("[graphics]\nmovies = \"intro\"\n").unwrap();
     assert_eq!(row.get(&old), "off");
-    assert_eq!(row.choices(), [("off".into(), "Off".into()), ("all".into(), "On".into())]);
+    assert_eq!(
+        row.choices(),
+        [("off".into(), "Off".into()), ("all".into(), "On".into())]
+    );
     for value in ["all", "off"] {
         row.set(&mut cfg, value);
         assert_eq!(row.get(&cfg), value);
@@ -2406,7 +2409,10 @@ fn the_f10_menu_style_row_sits_after_the_fps_monitor_style_and_saves_classic() -
     assert_eq!(disk.ui.overlay_style, "classic");
     assert_eq!(row.get(&disk), "classic");
     let (env, _) = frontier::v07_env(&a.root, &disk, &frontier::Host::default())?;
-    assert!(!env.contains_key("LARP_OVERLAY_STYLE"), "the launcher never locks the F10 style row");
+    assert!(
+        !env.contains_key("LARP_OVERLAY_STYLE"),
+        "the launcher never locks the F10 style row"
+    );
 
     a.set_row(key("overlay_style"), "modern")?;
     a.flush()?;
@@ -2763,7 +2769,11 @@ fn fps_cap_slider_supports_expanded_hit_area_drag_and_clamping() -> Result<()> {
         .find(|h| h.node == rate_id && h.part == Part::SliderTrack)
         .unwrap()
         .rect;
-    assert!(track.h >= 30.0, "expected expanded slider hit height, got {}", track.h);
+    assert!(
+        track.h >= 30.0,
+        "expected expanded slider hit height, got {}",
+        track.h
+    );
 
     // Press off-center vertically inside expanded target (outside legacy 6px strip).
     let start_y = track.y + 4.0;
@@ -3499,8 +3509,10 @@ fn cache_dir_ui_matches_v07_env_for_inherited_parent_cache() -> Result<()> {
     a.inherited_cache_dir = Some(parent.clone());
     let mut host = frontier::Host::default();
     host.local = a.local_app_data.clone();
-    host.inherited
-        .insert("LARP_CACHE_DIR".into(), parent.to_string_lossy().into_owned());
+    host.inherited.insert(
+        "LARP_CACHE_DIR".into(),
+        parent.to_string_lossy().into_owned(),
+    );
     let (vars, _) = frontier::v07_env(&a.root, &a.cfg, &host)?;
     assert_eq!(a.cache_dir(), PathBuf::from(&vars["LARP_CACHE_DIR"]));
     assert_eq!(a.cache_dir(), parent);
@@ -3575,7 +3587,9 @@ fn sun_shadow_sharpness_row_persistence_env_and_preset_invariance() -> Result<()
         .insert("LARP_SUN_SHADOW_SHARPNESS".into(), "1000".into());
     let (override_env, _) = frontier::v07_env(&a.root, &pinned, &frontier::Host::default())?;
     assert_eq!(
-        override_env.get("LARP_SUN_SHADOW_SHARPNESS").map(String::as_str),
+        override_env
+            .get("LARP_SUN_SHADOW_SHARPNESS")
+            .map(String::as_str),
         Some("1000")
     );
 
@@ -3692,7 +3706,10 @@ fn native_setup_idle_fresh_renders_and_starts_or_toggles_shader_mode() -> Result
     a.native_setup_mut().current_item = "Ready to bake native packs".into();
     frame(&mut a)?;
     click(&mut a, native_setup_view::NATIVE_SETUP_START)?;
-    assert_eq!(a.take_native_setup_actions(), vec![SetupUiAction::StartSetup]);
+    assert_eq!(
+        a.take_native_setup_actions(),
+        vec![SetupUiAction::StartSetup]
+    );
 
     // Verify HiDPI 2x scaling renders cleanly with no packet errors
     a.paint(OutputSpec::new(2560, 1600, 2))?;
@@ -3727,7 +3744,10 @@ fn native_setup_partial_resume_23_of_57_renders_resume_action() -> Result<()> {
     assert!(!parts(&a, native_setup_view::NATIVE_SETUP_RESUME).is_empty());
 
     click(&mut a, native_setup_view::NATIVE_SETUP_RESUME)?;
-    assert_eq!(a.take_native_setup_actions(), vec![SetupUiAction::ResumeSetup]);
+    assert_eq!(
+        a.take_native_setup_actions(),
+        vec![SetupUiAction::ResumeSetup]
+    );
     Ok(())
 }
 
@@ -3769,7 +3789,10 @@ fn native_setup_active_baking_renders_progress_and_handles_cancel() -> Result<()
 
     click(&mut a, native_setup_view::NATIVE_SETUP_CANCEL)?;
     assert!(a.native_setup().canceling);
-    assert_eq!(a.take_native_setup_actions(), vec![SetupUiAction::CancelSetup]);
+    assert_eq!(
+        a.take_native_setup_actions(),
+        vec![SetupUiAction::CancelSetup]
+    );
 
     // After cancel requested, Cancel button disappears (no dead control)
     frame(&mut a)?;
@@ -3797,7 +3820,10 @@ fn native_setup_error_and_retry_recovers_to_resumable_state() -> Result<()> {
     assert!(parts(&a, native_setup_view::NATIVE_SETUP_START).is_empty());
 
     click(&mut a, native_setup_view::NATIVE_SETUP_RETRY)?;
-    assert_eq!(a.take_native_setup_actions(), vec![SetupUiAction::RetrySetup]);
+    assert_eq!(
+        a.take_native_setup_actions(),
+        vec![SetupUiAction::RetrySetup]
+    );
     assert!(!a.native_setup().has_error());
     assert!(a.native_setup().has_partial_resume());
 
@@ -3878,7 +3904,10 @@ fn native_setup_ready_to_play_triggers_play_and_settings_navigation() -> Result<
     assert!(!parts(&a, native_setup_view::NATIVE_SETUP_SETTINGS).is_empty());
     assert!(parts(&a, native_setup_view::NATIVE_SETUP_START).is_empty());
 
-    assert_eq!(click(&mut a, native_setup_view::NATIVE_SETUP_PLAY)?, Action::Play);
+    assert_eq!(
+        click(&mut a, native_setup_view::NATIVE_SETUP_PLAY)?,
+        Action::Play
+    );
     assert_eq!(a.take_native_setup_actions(), vec![SetupUiAction::Play]);
 
     click(&mut a, native_setup_view::NATIVE_SETUP_SETTINGS)?;
@@ -4008,7 +4037,8 @@ impl setup::ToolRunner for Script {
                     }
                     return Err(setup::SetupCancelled.into());
                 }
-                self.packs_before_verify_pause.fetch_sub(1, Ordering::Relaxed);
+                self.packs_before_verify_pause
+                    .fetch_sub(1, Ordering::Relaxed);
                 say("verify-pack PASS NVTXP001");
             }
             "ttpf-bake" => {
@@ -4230,7 +4260,10 @@ impl NativeFixture {
 fn finish_scan(app: &mut AppState) -> Result<()> {
     let deadline = Instant::now() + Duration::from_secs(20);
     while app.native_polling() {
-        ensure!(Instant::now() < deadline, "Installation check did not finish");
+        ensure!(
+            Instant::now() < deadline,
+            "Installation check did not finish"
+        );
         app.poll()?;
         std::thread::sleep(Duration::from_millis(5));
     }
@@ -4430,10 +4463,7 @@ fn run_native_setup_page(hosted: bool) -> Result<()> {
         app.native_setup().shader_mode,
         ShaderSetupMode::RuntimeCompiler
     );
-    assert_eq!(
-        fs::metadata(root.join(setup::NATIVE_EXE))?.modified()?,
-        exe
-    );
+    assert_eq!(fs::metadata(root.join(setup::NATIVE_EXE))?.modified()?, exe);
     assert_eq!(app.activate_native_setup(NATIVE_SETUP_PLAY)?, Action::Play);
     app.preflight()?;
     let plan = launch::preflight(
@@ -4476,7 +4506,12 @@ fn assert_buttons_are_apart(a: &AppState) {
 
 fn assert_recovery_actions(a: &AppState) {
     for id in [LOGS, REPORT, UPDATE_CHECK] {
-        assert_eq!(parts(a, id).len(), 1, "{id} on {:?}", a.native_setup().phase());
+        assert_eq!(
+            parts(a, id).len(),
+            1,
+            "{id} on {:?}",
+            a.native_setup().phase()
+        );
     }
     assert_buttons_are_apart(a);
 }
@@ -4623,7 +4658,10 @@ fn change_game_on_a_native_install_opens_native_setup_on_browse() -> Result<()> 
     assert!(app.native_setup().ready_to_play);
     finish_scan(&mut app)?;
     assert!(app.native_setup().ready_to_play);
-    assert_eq!(app.native_setup().source_dir.as_ref(), Some(&fixture.source));
+    assert_eq!(
+        app.native_setup().source_dir.as_ref(),
+        Some(&fixture.source)
+    );
     Ok(())
 }
 
@@ -4652,7 +4690,10 @@ fn native_setup_shows_one_checking_state_during_a_scan() -> Result<()> {
             .iter()
             .all(|badge| badge.level == CapabilityLevel::Checking)
     );
-    assert_eq!((state.primary_action(), state.blocked_summary()), (None, None));
+    assert_eq!(
+        (state.primary_action(), state.blocked_summary()),
+        (None, None)
+    );
     frame(&mut app)?;
     assert_recovery_actions(&app);
     for id in [
@@ -4694,12 +4735,24 @@ fn every_native_setup_state_offers_logs_a_report_and_updates() -> Result<()> {
     for (expected, state) in [
         (SetupPhase::Fresh, fresh.clone()),
         (SetupPhase::Checking, with(&|s| s.scanning = true)),
-        (SetupPhase::Checking, with(&|s| (s.scanning, s.ready_to_play) = (true, true))),
+        (
+            SetupPhase::Checking,
+            with(&|s| (s.scanning, s.ready_to_play) = (true, true)),
+        ),
         (SetupPhase::Ready, with(&|s| s.ready_to_play = true)),
-        (SetupPhase::Ready, with(&|s| (s.running, s.ready_to_play) = (true, true))),
+        (
+            SetupPhase::Ready,
+            with(&|s| (s.running, s.ready_to_play) = (true, true)),
+        ),
         (SetupPhase::Running, with(&|s| s.running = true)),
-        (SetupPhase::Failed, with(&|s| s.last_error = Some("Tool stopped".into()))),
-        (SetupPhase::Blocked, with(&|s| s.source_status = Default::default())),
+        (
+            SetupPhase::Failed,
+            with(&|s| s.last_error = Some("Tool stopped".into())),
+        ),
+        (
+            SetupPhase::Blocked,
+            with(&|s| s.source_status = Default::default()),
+        ),
         (SetupPhase::Resumable, with(&|s| s.texture_packs_done = 3)),
     ] {
         a.open_native_setup(state);
@@ -4736,7 +4789,11 @@ fn long_native_setup_errors_wrap_and_copy_in_full() -> Result<()> {
     let token = design::font::CAPTION;
     let lines = paint::wrap_clamped(&mut p, &error, 540., token, 3);
     assert_eq!(lines.len(), 3);
-    assert!(lines.iter().all(|line| p.measure(line, token, false) <= 540.));
+    assert!(
+        lines
+            .iter()
+            .all(|line| p.measure(line, token, false) <= 540.)
+    );
     assert!(lines[2].ends_with('…') && error.starts_with(&lines[0]));
     assert_eq!(
         paint::wrap_clamped(&mut p, "Tool stopped", 540., token, 3),
@@ -5152,9 +5209,7 @@ fn a_launcher_in_or_under_the_source_folder_is_never_ready_and_moves_to_a_siblin
             copy_tree(&fixture.source, &fixture.root)?;
             fixture.source = fixture.root.clone();
         }
-        let suggested = fixture
-            .source
-            .with_file_name(setup::SUGGESTED_INSTALL);
+        let suggested = fixture.source.with_file_name(setup::SUGGESTED_INSTALL);
         let mut app = fixture.open()?;
         if nested {
             fixture.rescan(&mut app, &fixture.source)?;
@@ -5241,5 +5296,87 @@ fn an_install_conflict_accepts_an_empty_folder_and_explains_a_missing_package() 
     fs::create_dir(&chosen)?;
     assert_eq!(app.choose_native_install(&chosen)?, Action::None);
     assert_eq!(restart_target(&mut app)?, chosen.join(setup::LAUNCHER_EXE));
+    Ok(())
+}
+
+#[test]
+fn headless_preparation_runs_every_step_and_reports_it() -> Result<()> {
+    use super::headless::{Request, drive, parse};
+
+    let fixture = NativeFixture::new(false)?;
+    fixture
+        .runner
+        .pause_first_bake
+        .store(false, Ordering::Relaxed);
+    fixture.resume.send(())?;
+    let mut app = fixture.open()?;
+    let request = Request {
+        game: Some(fixture.source.clone()),
+        ..Default::default()
+    };
+    let go = AtomicBool::new(false);
+    let mut events = vec![];
+    drive(&mut app, &request, &go, &mut |event| {
+        events.push(event);
+        Ok(())
+    })?;
+    let end = events.pop().unwrap();
+    assert_eq!(end["event"], "end");
+    assert_eq!(end["ready"], true, "{end}");
+    assert!(end["error"].is_null());
+    assert!(events.iter().any(|e| e["running"] == true));
+    let state = events.last().unwrap();
+    assert_eq!(state["source"], "ready");
+    assert_eq!(state["stages"]["game"]["status"], "done");
+    assert_eq!(state["stages"]["textures"]["status"], "done");
+    assert!(state["checks"].as_array().is_some_and(|c| c.len() == 5));
+
+    // A check reports the same result and starts nothing.
+    let mut app = fixture.open()?;
+    let (check, mut events) = (parse(&["--check"])?, vec![]);
+    drive(&mut app, &check, &go, &mut |event| {
+        events.push(event);
+        Ok(())
+    })?;
+    assert!(events.iter().all(|e| e["running"] != true));
+    assert_eq!(events.last().unwrap()["ready"], true);
+    Ok(())
+}
+
+#[test]
+fn headless_preparation_stops_when_asked_and_refuses_a_bad_folder() -> Result<()> {
+    use super::headless::{Request, drive, parse};
+
+    let fixture = NativeFixture::new(false)?;
+    let mut app = fixture.open()?;
+    let mut last = serde_json::Value::Null;
+    let request = Request {
+        game: Some(fixture.root.join("nothing-here")),
+        ..Default::default()
+    };
+    drive(&mut app, &request, &AtomicBool::new(false), &mut |event| {
+        assert_ne!(event["running"], true);
+        last = event;
+        Ok(())
+    })?;
+    assert_eq!(last["ready"], false);
+
+    let mut app = fixture.open()?;
+    let request = Request {
+        game: Some(fixture.source.clone()),
+        ..Default::default()
+    };
+    drive(&mut app, &request, &AtomicBool::new(true), &mut |event| {
+        last = event;
+        Ok(())
+    })?;
+    assert_eq!(last["canceled"], true);
+    assert_eq!(last["ready"], false);
+
+    assert!(parse(&["--game"]).is_err());
+    assert!(parse(&["--game", "relative"]).is_err());
+    assert!(parse(&["--shaders", "maybe"]).is_err());
+    assert!(parse(&["--play"]).is_err());
+    assert_eq!(parse(&["--shaders", "now"])?.shaders, Some(true));
     Ok(())
 }

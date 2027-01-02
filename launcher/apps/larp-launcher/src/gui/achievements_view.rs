@@ -344,7 +344,12 @@ impl AppState {
             fx += w + 10.;
         }
         let tid = format!("Title {}", self.achievements.title_id);
-        let tid_fit = fit(p, &tid, (x + LIST_X + LIST_W - fx - 8.).max(80.), font::LABEL);
+        let tid_fit = fit(
+            p,
+            &tid,
+            (x + LIST_X + LIST_W - fx - 8.).max(80.),
+            font::LABEL,
+        );
         p.text_right(
             &tid_fit,
             x + LIST_X + LIST_W,
@@ -534,7 +539,14 @@ impl AppState {
         // Card 1: Overlay & External Achievement Mod Status (`y + 92 .. y + 186`, h = 94)
         let st = Rect::new(x + SIDE_X, y + 92., SIDE_W, 94.);
         boxy(p, st, PANEL.with_alpha(238));
-        label(p, "TOAST ENGINE STATUS", st.x + 16., st.y + 24., font::CAPTION, PINK);
+        label(
+            p,
+            "TOAST ENGINE STATUS",
+            st.x + 16.,
+            st.y + 24.,
+            font::CAPTION,
+            PINK,
+        );
 
         let ext = larp_launcher::achievements::detect_external_achievement_mod(&self.mod_inv);
         let (status_msg, status_col) = if let Some(ext) = ext {
@@ -553,7 +565,10 @@ impl AppState {
                 )
             } else if self.cfg.achievements.toasts == "on" {
                 (
-                    format!("External mod active ({}) · Imperio toasts forced On", ext.name),
+                    format!(
+                        "External mod active ({}) · Imperio toasts forced On",
+                        ext.name
+                    ),
                     PINK,
                 )
             } else {
@@ -665,7 +680,14 @@ impl AppState {
         // Card 3: Import & Safe Reset Actions (`y + 576 .. y + 728`, h = 152)
         let ac = Rect::new(x + SIDE_X, y + 576., SIDE_W, 152.);
         boxy(p, ac, PANEL.with_alpha(238));
-        label(p, "PROGRESS DATA", ac.x + 16., ac.y + 24., font::CAPTION, PINK);
+        label(
+            p,
+            "PROGRESS DATA",
+            ac.x + 16.,
+            ac.y + 24.,
+            font::CAPTION,
+            PINK,
+        );
         let cap = fit(
             p,
             "Scans LarpCity, ViceTrack, SumoNoir & Enhanced.",
@@ -705,7 +727,13 @@ impl AppState {
             let fill = if hot { HOVER } else { RAISED };
             (fill, LINE, PANEL, WHITE, SUB)
         } else {
-            (DISABLED_FILL, DISABLED_LINE, DISABLED_FILL, DISABLED_TEXT, DISABLED_TEXT)
+            (
+                DISABLED_FILL,
+                DISABLED_LINE,
+                DISABLED_FILL,
+                DISABLED_TEXT,
+                DISABLED_TEXT,
+            )
         };
         p.rect(r, fill, RADIUS_MD);
         p.border(r, line, 1., RADIUS_MD, None);

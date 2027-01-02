@@ -243,7 +243,9 @@ fn an_update_from_the_old_names_renames_the_game_and_keeps_its_packs() -> Result
         ready::check_ready(root)?;
         let old_exe = fs::read(root.join(LEGACY.exe))?;
         let old_tools = tools_in(&install);
-        let extras = [LEGACY.startup_log].into_iter().chain(LEGACY.launch_scripts);
+        let extras = [LEGACY.startup_log]
+            .into_iter()
+            .chain(LEGACY.launch_scripts);
         for name in extras.clone() {
             put(&root.join(name), "old");
         }

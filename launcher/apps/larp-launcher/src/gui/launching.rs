@@ -180,11 +180,6 @@ pub(crate) fn fixes(diag: &CrashDiagnosis, nv_heap_supported: bool) -> Vec<Fix> 
     if diag.actions.contains(&CrashAction::SwitchToV3Cpu) {
         out.push(Fix::V3);
     }
-    out.extend([
-        Fix::ClearCache,
-        Fix::Restore,
-        Fix::Report,
-        Fix::Dismiss,
-    ]);
+    out.extend([Fix::ClearCache, Fix::Restore, Fix::Report, Fix::Dismiss]);
     out
 }

@@ -432,7 +432,11 @@ mod tests {
         };
         let unsigned = synthetic_pe64_dll(false);
         assert_eq!(why(&unsigned, false), Ok(()));
-        assert!(why(&unsigned, true).unwrap_err().contains("has no signature"));
+        assert!(
+            why(&unsigned, true)
+                .unwrap_err()
+                .contains("has no signature")
+        );
         let mut truncated = synthetic_pe64_dll(true);
         truncated.pop();
         assert!(why(&truncated, true).unwrap_err().contains("cut short"));

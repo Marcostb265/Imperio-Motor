@@ -83,6 +83,7 @@ pub fn hal_table() -> [usize; 23] {
 const FROM_MEMORY: u32 = 0x0400_0000;
 const WILL_LOOP: u32 = 0x80;
 const HAS_ALPHA: u32 = 0x0010_0000;
+const FULL_RANGE: u32 = 0x10;
 const NOT_DECODED: u32 = u32::MAX;
 const ASYNC_THREAD_INFO: i32 = 0x400;
 const MAX_WORKERS: usize = 8;
@@ -101,6 +102,10 @@ const NEUTRAL_CHROMA: u8 = 128;
 const OPAQUE: u8 = 255;
 const MAX_SKIPS: u32 = 3;
 const LATE_PERIODS: u32 = 4;
+/// A movie heard by the title keeps real time, since its sound is decoded with its frames: it passes over at most
+/// this many frames at once, and drops only a stall longer than `MAX_BEHIND`.
+const MAX_CATCH_UP: u32 = 6;
+const MAX_BEHIND: Duration = Duration::from_secs(2);
 const TITLE_SOUND_MARK: usize = 0x638;
 const SOUND_STATE_BYTES: usize = 0x400;
 const SOUND_READY: usize = 0x170;
@@ -117,16 +122,22 @@ const QUEUED_SECONDS: usize = 2;
 const MAX_QUEUED_SECONDS: usize = 8;
 const MIX_PERIOD: Duration = Duration::from_millis(5);
 
-// The title copies HBINK+0x60 into the first four constant vectors of its
-// video draw. The shader computes Cr * c0 + Cb * c1 + c2 + Y * c3 from R8
-// planes. Use full-range BT.709 for the title's SDR video, centered at 128.
-const VIDEO_COLOR: [[f32; 4]; 4] = {
-    let cr = [1.5748, -0.468_124, 0.0, 0.0];
-    let cb = [0.0, -0.187_324, 1.8556, 0.0];
-    let center = -128.0 / 255.0;
-    let bias = [center * cr[0], center * (cr[1] + cb[1]), center * cb[2], 0.0];
-    [cr, cb, bias, [1.0, 1.0, 1.0, 0.0]]
-};
+/// What the title multiplies a movie's planes by to get its picture: a row of red, green, blue and
+/// alpha for Cr, one for Cb, what is added, and one for Y. It copies these out of the movie it was
+/// given. The values are those of the title's own Bink player, which picks a table by the movie's flag.
+type Colours = [[f32; 4]; 4];
+const VIDEO_RANGE_COLOURS: Colours = [
+    [1.595_794_7, -0.813_476_56, 0.0, 0.0],
+    [0.0, -0.391_448_97, 2.017_822_3, 0.0],
+    [-0.874_069_4, 0.531_782_3, -1.085_910_7, 1.0],
+    [1.164_123_5, 1.164_123_5, 1.164_123_5, 0.0],
+];
+const FULL_RANGE_COLOURS: Colours = [
+    [1.402, -0.714_14, 0.0, 0.0],
+    [0.0, -0.344_14, 1.772, 0.0],
+    [-0.703_749, 0.531_215_1, -0.889_474_5, 1.0],
+    [1.0, 1.0, 1.0, 0.0],
+];
 
 #[repr(C)]
 #[allow(dead_code)]
@@ -143,7 +154,7 @@ struct Header {
     reserved_24: [u32; 5],
     num_tracks: AtomicU32,
     reserved_3c: [u32; 9],
-    video_color: [[f32; 4]; 4],
+    video_color: Colours,
     reserved_a0: [u32; 31],
     paused: AtomicU32,
     reserved_120: [AtomicU32; 440],
@@ -344,17 +355,15 @@ impl Container {
         [(width, height), chroma, chroma, (width, height)]
     }
 
-    unsafe fn wanted_tracks(&self, wanted: u32, ids: *const u32) -> (u32, Option<usize>) {
+    unsafe fn wanted_track(&self, wanted: u32, ids: *const u32) -> Option<usize> {
         let wanted = wanted.min(self.tracks) as usize;
         if ids.is_null() {
-            return (wanted as u32, (wanted != 0).then_some(0));
+            return (wanted != 0).then_some(0);
         }
-        let mut found = (0..wanted).filter_map(|at| {
+        (0..wanted).find_map(|at| {
             let id = unsafe { ids.add(at).read_unaligned() };
             self.sounds.iter().position(|sound| sound.id == id)
-        });
-        let first = found.next();
-        (u32::from(first.is_some()) + found.count() as u32, first)
+        })
     }
 }
 
@@ -825,6 +834,17 @@ impl Video {
         }
         let key = self.container.key_before(frame);
         let first = if (key..frame).contains(&self.decoded) { self.decoded + 1 } else { key };
+        // Frames passed over before a key frame need no picture, but their sound is still heard.
+        let unheard = self.voice.as_ref().filter(|voice| voice.seeks == seeks)
+            .map_or(first, |voice| voice.sound.next.load(Relaxed));
+        if first.saturating_sub(unheard) <= MAX_CATCH_UP {
+            for passed in unheard..first {
+                if self.read(passed, false, seeks).is_none() {
+                    self.degrade(passed, "a frame could not be read");
+                    return None;
+                }
+            }
+        }
         for earlier in first..frame {
             let Some(picture) = self.read(earlier, false, seeks) else {
                 self.degrade(earlier, "a frame could not be read");
@@ -855,6 +875,10 @@ struct Clock {
     since: Option<Instant>,
     advances: u32,
     skips: u32,
+    /// The title was told that a frame is due and has not advanced since.
+    came_due: bool,
+    caught_up: u32,
+    dropped_stalls: u32,
 }
 
 impl Clock {
@@ -864,6 +888,12 @@ impl Clock {
 
     fn due(&self) -> Duration {
         self.period * self.advances.saturating_add(1)
+    }
+
+    /// Frames to pass over so that the next one is the one due now.
+    fn behind(&self) -> u32 {
+        let late = self.elapsed().saturating_sub(self.due());
+        (late.as_nanos() / self.period.as_nanos().max(1)).min(u128::from(MAX_CATCH_UP)) as u32
     }
 
     fn rewind(&mut self, played: Duration) {
@@ -1144,7 +1174,7 @@ unsafe extern "system" fn BinkOpenWithOptions(
             )
         }
     };
-    let (sound_tracks, heard) = unsafe { container.wanted_tracks(wanted, ids) };
+    let heard = unsafe { container.wanted_track(wanted, ids) };
     let degraded = !container.decodes();
     tracing::info!(
         fourcc = container.name(),
@@ -1162,7 +1192,11 @@ unsafe extern "system" fn BinkOpenWithOptions(
         "native Bink movie"
     );
     let mut header: Box<Header> = Box::new(unsafe { std::mem::zeroed() });
-    header.video_color = VIDEO_COLOR;
+    header.video_color = if (container.video_flags | flags) & FULL_RANGE != 0 {
+        FULL_RANGE_COLOURS
+    } else {
+        VIDEO_RANGE_COLOURS
+    };
     header.width.store(container.width, Relaxed);
     header.height.store(container.height, Relaxed);
     header.frames.store(container.frames(), Relaxed);
@@ -1171,9 +1205,10 @@ unsafe extern "system" fn BinkOpenWithOptions(
     header.frame_rate.store(container.rate, Relaxed);
     header.frame_rate_div.store(container.rate_div, Relaxed);
     header.open_flags.store(flags, Relaxed);
-    header.num_tracks.store(sound_tracks, Relaxed);
+    // The movie's own count, heard or not: the title asks a silent movie for it.
+    header.num_tracks.store(container.tracks, Relaxed);
     let period = Duration::from_secs(u64::from(container.rate_div)) / container.rate;
-    let clock = Clock { period, played: Duration::ZERO, since: None, advances: 0, skips: 0 };
+    let clock = Clock { period, played: Duration::ZERO, since: None, advances: 0, skips: 0, came_due: false, caught_up: 0, dropped_stalls: 0 };
     let capacity = container.spans.iter().map(|span| span.len as usize).max().unwrap_or(0);
     let container = Arc::new(container);
     let movie = (&raw const *header) as usize;
@@ -1212,6 +1247,9 @@ unsafe extern "system" fn BinkClose(movie: *mut c_void) {
     let Some(player) = lock(&PLAYERS).remove(&(movie as usize)) else { return };
     if let Some(sound) = &player.sound {
         Mixer::remove(sound);
+        let clock = lock(&player.clock);
+        let (caught_up, dropped_stalls) = (clock.caught_up, clock.dropped_stalls);
+        tracing::info!(frame = player.frame(), caught_up, dropped_stalls, "native Bink movie with sound closed");
     }
     player.close();
 }
@@ -1318,9 +1356,16 @@ unsafe extern "system" fn BinkDoFrameAsyncWait(movie: *mut c_void, microseconds:
 unsafe extern "system" fn BinkNextFrame(movie: *mut c_void) {
     let Some(player) = player(movie) else { return };
     let frame = player.frame();
-    player.header.frame_num.store(if frame >= player.frames() { 1 } else { frame + 1 }, Relaxed);
     let mut clock = lock(&player.clock);
-    clock.advances = clock.advances.saturating_add(1);
+    // The frames passed over are still decoded, with their sound, before the next one is shown (`Video::queue`).
+    let passed = if player.sound.is_some() && std::mem::take(&mut clock.came_due) {
+        clock.behind().min(player.frames().saturating_sub(frame + 1))
+    } else {
+        0
+    };
+    player.header.frame_num.store(if frame >= player.frames() { 1 } else { frame + 1 + passed }, Relaxed);
+    clock.caught_up = clock.caught_up.saturating_add(passed);
+    clock.advances = clock.advances.saturating_add(1 + passed);
 }
 
 unsafe extern "system" fn BinkGoto(movie: *mut c_void, frame: u32, _flags: i32) {
@@ -1331,7 +1376,7 @@ unsafe extern "system" fn BinkGoto(movie: *mut c_void, frame: u32, _flags: i32) 
         sound.seek(frame, player.frames());
     }
     let mut clock = lock(&player.clock);
-    (clock.advances, clock.skips) = (0, 0);
+    (clock.advances, clock.skips, clock.came_due) = (0, 0, false);
     clock.rewind(Duration::ZERO);
 }
 
@@ -1382,14 +1427,19 @@ unsafe extern "system" fn BinkWait(movie: *mut c_void) -> i32 {
     clock.since.get_or_insert_with(Instant::now);
     let due = clock.due();
     let Some(late) = clock.elapsed().checked_sub(due) else { return 1 };
-    if late > clock.period * LATE_PERIODS {
+    let longest = if player.sound.is_some() { MAX_BEHIND } else { clock.period * LATE_PERIODS };
+    if late > longest {
         clock.rewind(due);
+        clock.dropped_stalls += 1;
     }
+    clock.came_due = true;
     0
 }
 
 unsafe extern "system" fn BinkShouldSkip(movie: *mut c_void) -> i32 {
-    let Some(player) = player(movie).filter(|player| !player.paused()) else { return 0 };
+    // A movie with sound catches up in `BinkNextFrame`, whether or not the title asks to skip.
+    let skips = |player: &Arc<Player>| !player.paused() && player.sound.is_none();
+    let Some(player) = player(movie).filter(skips) else { return 0 };
     let mut clock = lock(&player.clock);
     let due = clock.due();
     let late = clock.elapsed().checked_sub(due).is_some_and(|late| late >= clock.period);
@@ -1933,17 +1983,6 @@ mod tests {
         let head: [u32; 9] = std::array::from_fn(|at| field(handle, at * 4));
         assert_eq!(head, [32, 32, 7, 1, NOT_DECODED, 30, 1, 0, OPEN_FLAGS]);
         assert_eq!((field(handle, 0x38), field(handle, 0x11c)), (1, 0));
-        // Read the published handle just as the title does, including the plane order.
-        let rgb = |y: u8, cr: u8, cb: u8| {
-            std::array::from_fn::<_, 3, _>(|i| {
-                let c = |row: usize| f32::from_bits(field(handle, 0x60 + 16 * row + 4 * i));
-                (c(0) * cr as f32 + c(1) * cb as f32 + c(2) * 255.0 + c(3) * y as f32).round() as u8
-            })
-        };
-        assert_eq!(rgb(0, 128, 128), [0; 3]);
-        assert_eq!(rgb(255, 128, 128), [255; 3]);
-        assert_eq!(rgb(128, 192, 128), [229, 98, 128]);
-        assert_eq!(rgb(128, 128, 192), [128, 116, 247]);
 
         let screen = Screen::register(handle);
         assert!(screen.planes.iter().all(|plane| plane[0] != UNTOUCHED), "new planes are blanked");
@@ -1984,6 +2023,30 @@ mod tests {
             assert_eq!(disk.closed, 1);
             BinkClose(handle);
             assert_eq!((disk.closed, BinkDoFrame(handle), BinkWait(handle)), (1, 0, 0));
+        }
+    }
+
+    #[test]
+    fn the_title_finds_the_colours_of_a_movies_range() {
+        let _serial = serial_with_disk();
+        let mut bytes = movie(b"KB2n", (30, 1), 0, &[(true, grey(b"KB2n"))]);
+        for (video_flags, open_flags, white, black) in
+            [(0x4_0012u32, OPEN_FLAGS, 255.0, 0.0), (0, OPEN_FLAGS | 0x10, 255.0, 0.0), (0x4_0002, OPEN_FLAGS, 235.0, 16.0)]
+        {
+            bytes[36..40].copy_from_slice(&video_flags.to_le_bytes());
+            let mut disk = Disk { bytes: bytes.clone(), ..Disk::default() };
+            let handle = unsafe { BinkOpenWithOptions((&raw mut disk).cast(), null(), open_flags) };
+            let colours: Colours = unsafe { handle.cast::<u8>().add(0x60).cast::<Colours>().read() };
+            let shown = |[y, cr, cb]: [f32; 3]| -> [f32; 4] {
+                let at = |c: usize| (colours[0][c] * cr + colours[1][c] * cb + colours[3][c] * y) / 255.0 + colours[2][c];
+                std::array::from_fn(at)
+            };
+            let near = |shown: [f32; 4], wanted: [f32; 4]| shown.iter().zip(wanted).all(|(a, b)| (a - b).abs() < 0.01);
+            assert!(near(shown([white, 128.0, 128.0]), [1.0; 4]));
+            assert!(near(shown([black, 128.0, 128.0]), [0.0, 0.0, 0.0, 1.0]));
+            assert!(shown([black, 200.0, 128.0])[0] > 0.2, "Cr is red");
+            assert!(shown([black, 128.0, 200.0])[2] > 0.2, "Cb is blue");
+            unsafe { BinkClose(handle) };
         }
     }
 
@@ -2209,7 +2272,7 @@ mod tests {
         unsafe {
             let handle = BinkOpenWithOptions(bytes.as_ptr().cast(), null(), FROM_MEMORY | OPEN_FLAGS);
             assert!(!handle.is_null());
-            assert_eq!([field(handle, 8), field(handle, 0x14), field(handle, 0x38)], [2, 24, 1]);
+            assert_eq!([field(handle, 8), field(handle, 0x14), field(handle, 0x38)], [2, 24, 2]);
             let screen = Screen::register(handle);
             BinkDoFrame(handle);
             BinkNextFrame(handle);
@@ -2544,15 +2607,100 @@ mod tests {
             unsafe { BinkClose(handle) };
             (tracks, heard())
         };
-        assert_eq!(plays(1, Some(9)), (1, vec![402; BLOCK]));
-        assert_eq!(plays(1, Some(7)), (1, vec![201; BLOCK]));
-        assert_eq!(plays(1, None), (1, vec![201; BLOCK]));
-        assert_eq!(plays(1, Some(5)), (0, vec![]));
-        assert_eq!(plays(0, Some(9)), (0, vec![]));
-        assert_eq!(plays(0, None), (0, vec![]));
+        assert_eq!(plays(1, Some(9)), (2, vec![402; BLOCK]));
+        assert_eq!(plays(1, Some(7)), (2, vec![201; BLOCK]));
+        assert_eq!(plays(1, None), (2, vec![201; BLOCK]));
+        assert_eq!(plays(1, Some(5)), (2, vec![]));
+        assert_eq!(plays(0, Some(9)), (2, vec![]));
+        assert_eq!(plays(0, None), (2, vec![]));
         assert_eq!(lock(&TITLE_SOUND).opened.len(), 3);
     }
 
+
+    /// Plays a 25 fps talkie as the title does (wait, next, decode) at `fps` updates a second and returns the share
+    /// of the elapsed time for which sound was decoded, and the frame reached.
+    fn sound_share_at(fps: u32, stall: Option<Duration>, skips: bool, keys: usize) -> (f64, u32) {
+        let fourcc = b"KB2n";
+        let frames: Vec<Talk> = (0..120).map(|at| (at % keys == 0, vec![sound_packet(&[&[SOFT]])], grey(fourcc))).collect();
+        assert_eq!(BLOCK as u32 * 25, 48000, "a block is a 25th of a second");
+        let mut disk = Disk { bytes: talkie(fourcc, (25, 1), &[(48000, MONO, 0)], &frames), ..Disk::default() };
+        let handle = open(&mut disk);
+        let sound = sound_of(handle);
+        show(handle);
+        let began = Instant::now();
+        let update = Duration::from_secs(1) / fps;
+        let mut stall = stall;
+        unsafe { BinkWait(handle) };
+        for at in 1..=fps * 2 {
+            std::thread::sleep((began + update * at).saturating_duration_since(Instant::now()));
+            if at == fps
+                && let Some(stall) = stall.take()
+            {
+                std::thread::sleep(stall);
+            }
+            if unsafe { BinkWait(handle) } == 0 {
+                while skips && unsafe { BinkShouldSkip(handle) } != 0 {
+                    show_next(handle);
+                }
+                show_next(handle);
+            }
+            mix_all(&sound);
+        }
+        let elapsed = began.elapsed().as_secs_f64();
+        let share = heard_from_the_mixer(0).len() as f64 / 48000.0 / elapsed;
+        let reached = field(handle, 0x10);
+        unsafe { BinkClose(handle) };
+        (share, reached)
+    }
+
+    #[test]
+    fn sound_keeps_real_time_when_the_title_runs_slower_than_the_movie() {
+        let _serial = serial_with_sound();
+        // The movie runs at 25 fps, the title at 20: the ratio of a 30 fps movie in a 24 fps game.
+        for (skips, keys) in [(false, 1), (true, 1), (false, 7), (true, 7)] {
+            for stall in [None, Some(Duration::from_millis(500))] {
+                let (share, reached) = sound_share_at(20, stall, skips, keys);
+                let kind = format!("skips {skips}, a key every {keys}, stall {stall:?}, frame {reached}");
+                assert!((0.97..1.06).contains(&share), "sound for {share:.3} of the time: {kind}");
+            }
+        }
+        let (share, _) = sound_share_at(60, None, false, 7);
+        assert!((0.97..1.06).contains(&share), "a fast title plays no sooner: {share:.3}");
+    }
+
+    #[test]
+    fn catching_up_stops_at_the_last_frame_and_loses_no_sound() {
+        let _serial = serial_with_sound();
+        let fourcc = b"KB2n";
+        let dc = |frame: u32| 4000 + 500 * frame;
+        for keys in [1, 4] {
+            let frames: Vec<Talk> = (0..10).map(|at| (at % keys == 0, vec![sound_packet(&[&[dc(at)]])], grey(fourcc))).collect();
+            let mut disk = Disk { bytes: talkie(fourcc, (25, 1), &[(48000, MONO, 0)], &frames), ..Disk::default() };
+            let handle = open(&mut disk);
+            let sound = sound_of(handle);
+            show(handle);
+            unsafe {
+                assert_eq!(BinkWait(handle), 1);
+                std::thread::sleep(Duration::from_millis(600));
+                let mut reached = vec![];
+                for _ in 0..2 {
+                    assert_eq!((BinkWait(handle), BinkShouldSkip(handle)), (0, 0));
+                    show_next(handle);
+                    reached.push(field(handle, 0x10));
+                }
+                assert_eq!(reached, [2 + MAX_CATCH_UP, 10]);
+                mix_all(&sound);
+                let played = heard();
+                assert_eq!(played.len(), 10 * BLOCK);
+                for at in 1..10 {
+                    assert_eq!(played[(at + 1) * BLOCK - 1], level(dc(at as u32)), "frame {}", at + 1);
+                }
+                BinkNextFrame(handle);
+                assert_eq!(field(handle, 0xc), 1);
+                BinkClose(handle);
+            }
+        }
+    }
     #[test]
     fn sound_the_title_does_not_take_is_bounded_to_the_newest_two_seconds() {
         let _serial = serial_with_sound();

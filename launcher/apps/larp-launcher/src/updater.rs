@@ -25,8 +25,7 @@ pub const DEFAULT_RELEASE_API: &str =
 /// Optional release mirror for distributor builds.
 pub const DEFAULT_FALLBACK_RELEASE_API: Option<&str> = option_env!("LARP_FALLBACK_RELEASE_API");
 /// Default web releases page used for Release Notes fallback.
-pub const DEFAULT_RELEASES_PAGE: &str =
-    "https://github.com/Marcostb265/Imperio-Motor/releases";
+pub const DEFAULT_RELEASES_PAGE: &str = "https://github.com/Marcostb265/Imperio-Motor/releases";
 
 pub const EXTERNAL_UPDATER_VAR: &str = "RECOMPLAUNCHER";
 const MAX_API_BYTES: usize = 4 << 20;
@@ -3330,7 +3329,10 @@ mod tests {
                 .map(|n| serde_json::json!({"name": n, "browser_download_url": format!("https://example.test/{n}")}))
                 .collect();
             parse_release_json(
-                &serde_json::to_vec(&serde_json::json!({"tag_name": "v0.9.2-imperio.1", "assets": assets})).unwrap(),
+                &serde_json::to_vec(
+                    &serde_json::json!({"tag_name": "v0.9.2-imperio.1", "assets": assets}),
+                )
+                .unwrap(),
             )
         };
         let small = "Motor-Imperio-0.9.2-1.zip";

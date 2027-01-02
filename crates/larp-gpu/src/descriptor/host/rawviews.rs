@@ -407,6 +407,25 @@ impl IdentityHeap {
         found(handle)
     }
 
+    /// The exact views kept for `copy` that a full table may evict. Views the title
+    /// writes make some of their own ([`HostHeap::publishes_z1`]).
+    #[cfg(test)]
+    pub(crate) fn evictable_raw_records(&self, copy: &Shadow) -> u64 {
+        self.raw_views(copy).unwrap().records.lock().unwrap().by_range.len() as u64
+    }
+
+    /// Shows words from `spare` on, in a table of one, until view `id` is evicted.
+    #[cfg(test)]
+    pub(crate) fn evict_raw_record(&self, copy: &Shadow, (id, tag): (u32, u32), spare: u64) {
+        for nth in 0..=2 * self.evictable_raw_records(copy) {
+            if !self.shows_raw_record(id, tag) {
+                return;
+            }
+            self.exact_raw_record_with_cap(copy, spare + 16 * nth, 4, 1).unwrap();
+        }
+        panic!("view {id} is still shown");
+    }
+
     #[cfg(test)]
     pub(crate) fn with_records_locked<R>(&self, copy: &Shadow, run: impl FnOnce() -> R) -> R {
         let _held = self.raw_views(copy).unwrap().records.lock().unwrap();

@@ -22,10 +22,7 @@ fn hit_center(a: &AppState, id: u32) -> Result<(f32, f32)> {
         .iter()
         .find(|hit| hit.node == id)
         .with_context(|| format!("Missing hit {id} on {:?}", a.page))?;
-    Ok((
-        hit.rect.x + hit.rect.w * 0.5,
-        hit.rect.y + hit.rect.h * 0.5,
-    ))
+    Ok((hit.rect.x + hit.rect.w * 0.5, hit.rect.y + hit.rect.h * 0.5))
 }
 
 fn hover(a: &mut AppState, id: u32) -> Result<()> {
@@ -74,7 +71,11 @@ fn pages_take_colours_and_type_from_the_design_tokens() {
 fn type_scale_is_distinct_and_readable_at_the_smallest_window() {
     use design::font::*;
     let scale = [CAPTION, LABEL, BODY, HEADING, TITLE, DISPLAY];
-    assert!(scale.windows(2).all(|pair| pair[1].size - pair[0].size >= 1.5));
+    assert!(
+        scale
+            .windows(2)
+            .all(|pair| pair[1].size - pair[0].size >= 1.5)
+    );
     assert!(scale.iter().all(|token| token.line >= token.size * 1.2));
     assert!(CAPTION.size >= 14.5);
     for token in [CAPTION_REG, LABEL_REG, BODY_REG] {
@@ -232,7 +233,10 @@ fn page_keys_move_through_settings_and_snapshots() -> Result<()> {
         frame(a)?;
         assert_eq!(a.focus, expected);
         let (_, y) = hit_center(a, expected)?;
-        assert!((paint::LIST_TOP..paint::LIST_BOTTOM).contains(&y), "{expected} hidden");
+        assert!(
+            (paint::LIST_TOP..paint::LIST_BOTTOM).contains(&y),
+            "{expected} hidden"
+        );
         Ok(())
     };
     press(&mut a, KEY_END, ids[ids.len() - 1])?;
@@ -390,7 +394,11 @@ fn required_texture_setup_always_draws_a_progress_bar() -> Result<()> {
     let has_bar = |a: &AppState| {
         a.packet.quads().iter().any(|quad| {
             let [x0, y0, x1, _] = quad.rect;
-            quad.kind() != QuadKind::Glyph && x0 >= bar.x && x1 - x0 > 500. && y0 >= bar.y && y0 <= bar.bottom()
+            quad.kind() != QuadKind::Glyph
+                && x0 >= bar.x
+                && x1 - x0 > 500.
+                && y0 >= bar.y
+                && y0 <= bar.bottom()
         })
     };
     let baking = SetupStageStatus::Running {
@@ -447,10 +455,19 @@ fn launch_errors_open_the_page_that_fixes_them() -> Result<()> {
     let d = tempfile::tempdir()?;
     let mut a = app(d.path())?;
     for (error, page) in [
-        (anyhow::Error::new(Conflicts(vec!["fg".into()])), Page::Graphics),
+        (
+            anyhow::Error::new(Conflicts(vec!["fg".into()])),
+            Page::Graphics,
+        ),
         (anyhow::Error::new(RefreshUnknown), Page::Display),
-        (anyhow::Error::new(DisplayRate).context("Cannot start"), Page::Display),
-        (anyhow::anyhow!("a mod conflict in display rate"), Page::Home),
+        (
+            anyhow::Error::new(DisplayRate).context("Cannot start"),
+            Page::Display,
+        ),
+        (
+            anyhow::anyhow!("a mod conflict in display rate"),
+            Page::Home,
+        ),
     ] {
         a.goto(Page::Home);
         a.show_page_to_fix(&error);
@@ -470,9 +487,7 @@ fn contrast(ink: f64, ground: f64) -> f64 {
 #[test]
 fn text_stays_readable_on_every_surface_and_tag() {
     use design::*;
-    let surfaces = [
-        BASE, PANEL, RAISED, HOVER, SELECTED, INFO, CAUTION, ALERT,
-    ];
+    let surfaces = [BASE, PANEL, RAISED, HOVER, SELECTED, INFO, CAUTION, ALERT];
     for ground in [BASE, PANEL] {
         assert!(contrast(luminance(MUTED), luminance(ground)) >= 5.4);
     }
@@ -555,7 +570,12 @@ fn one_notice_shortens_settings_lists_without_shrinking_them() -> Result<()> {
     let d = tempfile::tempdir()?;
     let mut a = app(d.path())?;
     a.show_advanced = true;
-    for page in [Page::Graphics, Page::Display, Page::Experimental, Page::PreLaunch] {
+    for page in [
+        Page::Graphics,
+        Page::Display,
+        Page::Experimental,
+        Page::PreLaunch,
+    ] {
         a.save_error = None;
         a.goto(page);
         a.until = 0.;

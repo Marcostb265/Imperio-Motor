@@ -150,12 +150,16 @@ pub(super) fn bootstrap_sm86_fg(
     if override_for(setting(SettingId::FgBackend), &cfg.overrides).is_none() {
         vars.insert("LARP_FG_BACKEND".into(), "streamline".into());
     }
-    if environment(&cfg.overrides, "LARP_SM86_FG_DLL").is_some() || !crate::sm86_fg::is_installed(root) {
+    if environment(&cfg.overrides, "LARP_SM86_FG_DLL").is_some()
+        || !crate::sm86_fg::is_installed(root)
+    {
         return None;
     }
     vars.insert(
         "LARP_SM86_FG_DLL".into(),
-        crate::sm86_fg::proxy_path(root).to_string_lossy().into_owned(),
+        crate::sm86_fg::proxy_path(root)
+            .to_string_lossy()
+            .into_owned(),
     );
     crate::sm86_fg::write_config(
         root,
@@ -357,7 +361,10 @@ mod tests {
             (FixPatch::SetUpscaler(Upscaler::Dlss), "DLSS"),
             (FixPatch::SetUpscaler(Upscaler::Xess), "XeSS"),
             (FixPatch::SetFgMultiplier(FgMultiplier::X2), "2×"),
-            (FixPatch::SetLatencyMode(LatencyMode::ReflexBoost), "Reflex Boost"),
+            (
+                FixPatch::SetLatencyMode(LatencyMode::ReflexBoost),
+                "Reflex Boost",
+            ),
             (FixPatch::SetHdr(false), "Off"),
         ] {
             assert_eq!(fix_label(patch), expected);
@@ -400,9 +407,18 @@ mod tests {
             let with_dll = rtx(arch, true);
             let bare = rtx(arch, false);
             for multiplier in [FgMultiplier::X2, FgMultiplier::X3, FgMultiplier::X4] {
-                let automatic = ask(FgBackend::Auto, multiplier, MfgUnlocker::Auto, reflex, &with_dll);
+                let automatic = ask(
+                    FgBackend::Auto,
+                    multiplier,
+                    MfgUnlocker::Auto,
+                    reflex,
+                    &with_dll,
+                );
                 assert_eq!(automatic.fg_backend, FgBackend::Fsr, "{arch:?}");
-                assert_eq!(automatic.mfg_unlocker.effective, "off", "{arch:?} {multiplier:?}");
+                assert_eq!(
+                    automatic.mfg_unlocker.effective, "off",
+                    "{arch:?} {multiplier:?}"
+                );
 
                 for (backend, unlocker) in [
                     (FgBackend::Auto, MfgUnlocker::On),
@@ -522,7 +538,9 @@ mod tests {
         let modded = requested.map(|(_, value)| Some(value.to_owned()));
         assert_eq!(resolve(false, str::to_owned, false)?, modded);
         let clean = [off.clone(), None, off, None, on];
-        for spell in [str::to_owned, |key: &str| format!(" {} ", key.to_lowercase())] {
+        for spell in [str::to_owned, |key: &str| {
+            format!(" {} ", key.to_lowercase())
+        }] {
             for blank in [false, true] {
                 assert_eq!(resolve(true, spell, blank)?, clean);
             }
@@ -686,7 +704,6 @@ mod tests {
         let caps = system_caps(root, &rtx20, &cfg);
         assert_eq!(caps.gpu_vendor, GpuVendor::Nvidia);
         assert_eq!(caps.nvidia_arch, NvidiaArch::Turing20);
-
 
         for gpu in [
             "NVIDIA GeForce GTX 1650",

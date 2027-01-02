@@ -557,6 +557,26 @@ fn stream_and_ngx_requirements_have_one_click_fixes() {
 }
 
 #[test]
+fn dlss_on_a_card_without_it_runs_fsr_and_keeps_generated_frames() {
+    for caps in hardware().into_iter().skip(4) {
+        let intent = PipelineIntent {
+            upscaler: Upscaler::Dlss,
+            fg_backend: FgBackend::Auto,
+            fg_multiplier: FgMultiplier::X2,
+            ..PipelineIntent::default()
+        };
+        let pipeline = resolve_pipeline(&intent, &caps);
+        assert_eq!(pipeline.upscaler.requested, "dlss", "{caps:?}");
+        assert_eq!(pipeline.upscaler.effective, "fsr", "{caps:?}");
+        assert!(matches!(pipeline.upscaler.status, FeatureStatus::Adjusted { .. }));
+        assert_eq!(pipeline.fg_backend, FgBackend::Fsr, "{caps:?}");
+        assert_eq!(pipeline.fg_multiplier, FgMultiplier::X2, "{caps:?}");
+    }
+    let rtx = resolve_pipeline(&PipelineIntent::default(), &hardware()[0]);
+    assert_eq!(rtx.upscaler.effective, "dlss");
+}
+
+#[test]
 fn frame_generation_without_an_active_upscaler_is_blocked_with_a_working_fix() {
     let backends = [
         FgBackend::Auto,
@@ -567,13 +587,7 @@ fn frame_generation_without_an_active_upscaler_is_blocked_with_a_working_fix() {
     ];
     let without_upscaler = hardware()
         .into_iter()
-        .map(|caps| (Upscaler::Off, caps))
-        .chain(
-            hardware()
-                .into_iter()
-                .skip(4)
-                .map(|caps| (Upscaler::Dlss, caps)),
-        );
+        .map(|caps| (Upscaler::Off, caps));
     for (upscaler, caps) in without_upscaler {
         for fg_backend in backends {
             for fg_multiplier in [FgMultiplier::X2, FgMultiplier::X4] {

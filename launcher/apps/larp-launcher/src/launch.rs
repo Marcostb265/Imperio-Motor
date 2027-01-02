@@ -374,8 +374,8 @@ impl NativeLaunch {
                     .into(),
             );
         }
-        let streamline = crate::nvidia::streamline_dir(root, cfg)
-            .unwrap_or_else(|| root.join("bin/streamline"));
+        let streamline =
+            crate::nvidia::streamline_dir(root, cfg).unwrap_or_else(|| root.join("bin/streamline"));
         for (key, directory) in [
             ("LARP_STREAMLINE_DIR", streamline),
             ("LARP_FSR_PATH", root.join("bin/fsr")),
@@ -2901,7 +2901,10 @@ mod native_tests {
             assert_eq!(install.tools.started("ttpf-bake"), 0);
         }
         let install = install_with_a_partly_recorded_bake(5);
-        assert_eq!(plan(&install.root).vars["LARP_TTPF_PACKS_SEAL"], "preflight");
+        assert_eq!(
+            plan(&install.root).vars["LARP_TTPF_PACKS_SEAL"],
+            "preflight"
+        );
     }
 
     #[test]
@@ -2938,7 +2941,10 @@ mod native_tests {
         )?;
         assert_eq!((report.textures_baked, report.textures_kept), (0, 5));
         assert_eq!(fs::read(&pack)?, before);
-        assert_eq!(plan(&install.root).vars["LARP_TTPF_PACKS_SEAL"], "preflight");
+        assert_eq!(
+            plan(&install.root).vars["LARP_TTPF_PACKS_SEAL"],
+            "preflight"
+        );
         Ok(())
     }
 

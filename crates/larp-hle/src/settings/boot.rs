@@ -420,6 +420,10 @@ pub fn pipeline_env(
     env.push(("LARP_REFLEX", reflex.to_owned()));
     if changed(&effective.frame_warp) && effective.frame_warp.effective == "off" {
         env.push(("LARP_FRAME_WARP", "off".to_owned()));
+    } else if effective.frame_warp.effective == "on"
+        && !matches!(effective.frame_warp.status, FeatureStatus::OverriddenByEnv { .. })
+    {
+        env.push(("LARP_FRAME_WARP", "on".to_owned()));
     }
     let nr = &effective.dlss5_nr;
     if matches!(nr.status, FeatureStatus::Blocked { .. }) {
@@ -971,12 +975,14 @@ mod tests {
     }
 
     #[test]
-    fn an_amd_card_blocks_dlss_and_the_runtime_starts_without_it() {
-        let doc = LmbDoc::parse("[graphics]\nupscaler = \"dlss\"\ndlss_nr = true\n");
+    fn an_amd_card_asked_for_dlss_starts_with_fsr_and_its_generated_frames() {
+        let doc = LmbDoc::parse("[graphics]\nupscaler = \"dlss\"\ndlss_nr = true\nfg_multiplier = \"2x\"\n");
         let caps = SystemCaps { gpu_vendor: GpuVendor::Amd, nvidia_arch: NvidiaArch::None, ..fail_open_caps() };
         let effective = resolve_pipeline(&PipelineIntent::from_lmb(&doc), &caps);
         let env = pipeline_env(&effective, Path::new("."), None);
-        assert!(env.contains(&("LARP_UPSCALER", "off".to_owned())), "{env:?}");
+        assert!(env.contains(&("LARP_UPSCALER", "fsr".to_owned())), "{env:?}");
+        assert!(env.contains(&("LARP_FRAME_GENERATOR", "fsr".to_owned())), "{env:?}");
+        assert!(env.contains(&("LARP_FRAME_GENERATION", "2x".to_owned())), "{env:?}");
         assert!(env.contains(&("LARP_DLSS_NR", "0".to_owned())), "{env:?}");
     }
 
@@ -998,5 +1004,20 @@ mod tests {
         let stamps = raw_stamps(&doc);
         assert_eq!(stamps.len(), 1, "{stamps:?}");
         assert_eq!((stamps[0].key, stamps[0].value), ("async_compute_enabled", 1.0));
+    }
+
+    #[test]
+    fn pipeline_env_emits_frame_warp_on_for_canonical_latency_mode() {
+        let doc = LmbDoc::parse("[graphics]\nupscaler = \"dlss\"\nfg_multiplier = \"off\"\nlatency_mode = \"frame_warp\"\n");
+        let caps = SystemCaps {
+            gpu_vendor: GpuVendor::Nvidia,
+            nvidia_arch: NvidiaArch::Ada40,
+            ..fail_open_caps()
+        };
+        let effective = resolve_pipeline(&PipelineIntent::from_lmb(&doc), &caps);
+        assert_eq!(effective.frame_warp.effective, "on");
+        let env = pipeline_env(&effective, Path::new("."), None);
+        assert!(env.contains(&("LARP_FRAME_WARP", "on".to_owned())), "{env:?}");
+        assert!(env.contains(&("LARP_REFLEX", "on".to_owned())), "{env:?}");
     }
 }

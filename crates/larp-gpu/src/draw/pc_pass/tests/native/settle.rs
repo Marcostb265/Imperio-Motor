@@ -245,7 +245,8 @@ fn pc_native_typed_views_past_the_windows_reach_are_read_raw_through_views_of_th
         assert!(rec.work[Z1_PUBLISHED_EXACT] > 0);
         assert_eq!(rec.work[Z1_TRANSIENT_CREATES], 0);
     } else {
-        assert_eq!(settles(), [0, 0, 0, 0, 1, 0, 0], "its raw views are made once, at the first draw");
+        let learned = u64::from(!HostHeap::publishes_z1());
+        assert_eq!(settles(), [0, 0, 0, 0, learned, 0, 0], "its raw views are made once, at its write or the first draw");
     }
     assert!(fact_of(&rig, RAW).is_some_and(|fact| fact.raw.known()), "and stay with what is published of it");
     rig.run(list, state);
@@ -1052,16 +1053,16 @@ fn pc_fixed_ranges_keep_one_pinned_view_that_needs_no_lock_and_is_never_evicted(
     let creates = || crate::descriptor::host::exact_producer_counts()[1];
     let evictions = || crate::descriptor::host::raw_record_counts()[1];
 
-    let start = evictions();
+    let start = evictions() + 2 + pc.evictable_raw_records(fed).min(2);
     for n in 0..4 {
         show(pool(n), BYTES);
     }
-    assert_eq!(evictions(), start + 2, "a range no source is known for is not pinned");
+    assert_eq!(evictions(), start, "a range no source is known for is not pinned");
 
     crate::descriptor::use_range_sources(|_, bytes| if bytes == BYTES { 0 } else { 4 });
     let first: Vec<_> = (4..4 + POOLS).map(|n| show(pool(n), BYTES)).collect();
     let (made, evicted) = (creates(), evictions());
-    assert_eq!(evicted, start + 2);
+    assert_eq!(evicted, start);
     let hits = crate::descriptor::host::stable_hits();
     let ((), allocations) = pc.with_records_locked(fed, || crate::pacing::counting::allocations(|| {
         for _ in 0..68 {
