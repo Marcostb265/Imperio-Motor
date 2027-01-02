@@ -49,11 +49,22 @@ const PILL_BAR_H: f32 = 3.0;
 pub const SCENE_FROM: u64 = 10;
 /// Measured time before a remaining time is shown.
 const ETA_AFTER_S: f64 = 2.0;
-pub const SCENE_BAR_Y: f32 = 0.80;
-const BRAND: &str = "VICE IMPERIO";
+pub const SCENE_PANEL_Y: f32 = 0.76;
+const TIP_S: f64 = 8.0;
+const TIPS: [&str; 5] = [
+    "Fica tudo guardado: da próxima vez é mais rápido.",
+    "No jogo, F9 mostra os FPS e a temperatura da placa.",
+    "No jogo, F10 abre as definições sem saíres da partida.",
+    "Fecha outros programas para isto acabar mais depressa.",
+    "As luzes da cidade acendem à medida que o jogo fica pronto.",
+];
+const BRAND: &str = "IMPERIO OFICIAL";
 const CREDIT: &str = "Motor Imperio";
-const BRAND_TYPE: TypeToken = TypeToken { size: 104.0, line: 116.0, semibold: true };
+const BRAND_TYPE: TypeToken = TypeToken { size: 108.0, line: 120.0, semibold: true };
 const CREDIT_TYPE: TypeToken = TypeToken { size: 13.0, line: 17.0, semibold: false };
+const SCENE_PERCENT: TypeToken = TypeToken { size: 38.0, line: 44.0, semibold: true };
+const SCENE_TEXT: TypeToken = TypeToken { size: 16.0, line: 21.0, semibold: false };
+const SCENE_WARM: &str = "Faltam cerca de min Falta menos de 1 min 0123456789";
 const SKY: [Rgba; 3] = [Rgba::hex(0x150B33), Rgba::hex(0x6A1F78), Rgba::hex(0xFF7A6B)];
 const SEA: [Rgba; 3] = [Rgba::hex(0x4A1560), Rgba::hex(0x230D45), Rgba::hex(0x0D0722)];
 const SUN: [Rgba; 3] = [Rgba::hex(0xFFE08A), Rgba::hex(0xFF9A62), Rgba::hex(0xFF4F93)];
@@ -344,44 +355,291 @@ pub fn left_line(left_s: Option<u64>) -> Line<48> {
     }
 }
 
+/// A repeatable value in 0..1, so the scene is the same on every frame.
+fn noise(n: u32) -> f32 {
+    let mut x = n.wrapping_mul(0x9E37_79B9) ^ 0x5BD1_E995;
+    x = (x ^ (x >> 15)).wrapping_mul(0x85EB_CA6B);
+    x = (x ^ (x >> 13)).wrapping_mul(0xC2B2_AE35);
+    ((x ^ (x >> 16)) & 0xFFFF) as f32 / 65_535.0
+}
+
+fn mix(a: Rgba, b: Rgba, k: f32) -> Rgba {
+    let k = k.clamp(0.0, 1.0);
+    let c = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * k).round() as u8;
+    Rgba { r: c(a.r, b.r), g: c(a.g, b.g), b: c(a.b, b.b), a: c(a.a, b.a) }
+}
+
+fn ramp(stops: [Rgba; 3], k: f32) -> Rgba {
+    if k < 0.5 { mix(stops[0], stops[1], k * 2.0) } else { mix(stops[1], stops[2], k * 2.0 - 1.0) }
+}
+
+fn disc(p: &mut Painter, x: f32, y: f32, r: f32, color: Rgba) {
+    p.rect(Rect::new(x - r, y - r, r * 2.0, r * 2.0), color, r);
+}
+
+fn stars(p: &mut Painter, t: f32, fw: f32, horizon: f32) {
+    for i in 0..110u32 {
+        let (x, y) = (noise(i * 3 + 1) * fw, noise(i * 3 + 2).powf(1.6) * horizon * 0.55);
+        let twinkle = 0.6 + 0.4 * (t * (0.7 + noise(i) * 1.6) + noise(i * 7) * 6.3).sin();
+        let size = 1.2 + noise(i * 5 + 4) * 1.8;
+        let a = 190.0 * twinkle * (1.0 - y / (horizon * 0.6));
+        disc(p, x, y, size * 0.5 + 0.3, Rgba::hex(0xFFF1E0).with_alpha(a as u8));
+    }
+}
+
+fn clouds(p: &mut Painter, t: f32, fw: f32, horizon: f32) {
+    for i in 0..9u32 {
+        let w = 220.0 + noise(i + 400) * 380.0;
+        let span = fw + w;
+        let x = (noise(i + 420) * span + t * (3.0 + noise(i + 440) * 5.0)) % span - w;
+        let y = horizon * (0.34 + 0.44 * noise(i + 460));
+        let tone = Rgba::hex(0xFFB08A);
+        let edge = tone.with_alpha(0);
+        for (k, (shrink, a)) in [(1.0, 46), (0.66, 40), (0.4, 34)].into_iter().enumerate() {
+            let lw = w * shrink;
+            let r = Rect::new(x + (w - lw) * 0.5, y - k as f32 * 6.0, lw, 7.0);
+            p.gradient(r, [edge, tone.with_alpha(a), edge], 90.0, 3.5);
+        }
+    }
+}
+
+fn sun(p: &mut Painter, cx: f32, cy: f32, r: f32, horizon: f32, t: f32) {
+    let breathe = 1.0 + 0.015 * (t * 0.9).sin();
+    for i in 0..44 {
+        disc(p, cx, cy, r * (2.3 - i as f32 * 0.0295) * breathe, Rgba::hex(0xFF8A70).with_alpha(if i < 22 { 2 } else { 4 }));
+    }
+    p.gradient(Rect::new(cx - r, cy - r, r * 2.0, r * 2.0), SUN, 180.0, r);
+    // The dark bands of a retro sunset, cut in the colour of the sky behind them.
+    for i in 0..7 {
+        let k = i as f32;
+        let y = cy + r * (0.10 + k * 0.125);
+        let sky = ramp(SKY, y / horizon);
+        let half = (r * r - (y - cy) * (y - cy)).max(0.0).sqrt() + 1.0;
+        p.rect(Rect::new(cx - half, y, half * 2.0, 3.0 + k * 1.9), mix(sky, Rgba::hex(0xFF6F8A), 0.28), 0.0);
+    }
+}
+
+struct City {
+    seed: u32,
+    low: f32,
+    high: f32,
+    wall: Rgba,
+    windows: bool,
+}
+
+/// A row of buildings, lower around the sun. `lit` of its windows are on.
+fn city(p: &mut Painter, c: &City, fw: f32, base: f32, lit: f32, t: f32) {
+    let (mut x, mut i) = (-20.0_f32, c.seed);
+    while x < fw {
+        let w = (34.0 + noise(i) * 62.0).round();
+        let side = (((x + w * 0.5) / fw - 0.5).abs() * 2.0).powf(1.25);
+        let h = ((c.low + (c.high - c.low) * side) * (0.5 + 0.5 * noise(i + 1))).round();
+        let top = base - h;
+        p.rect(Rect::new(x, top, w + 1.0, h), c.wall, 0.0);
+        let style = noise(i + 2);
+        if style > 0.72 && h > 60.0 {
+            p.rect(Rect::new(x + w * 0.25, top - 12.0, w * 0.5, 13.0), c.wall, 0.0);
+            p.rect(Rect::new(x + w * 0.5 - 1.0, top - 40.0, 2.0, 30.0), c.wall, 0.0);
+            if c.windows {
+                let blink = (0.5 + 0.5 * (t * 2.4 + noise(i + 3) * 6.3).sin()).powi(3);
+                disc(p, x + w * 0.5, top - 41.0, 2.4, Rgba::hex(0xFF4060).with_alpha(60 + (190.0 * blink) as u8));
+            }
+        } else if style < 0.22 {
+            p.rect(Rect::new(x + 5.0, top - 7.0, w - 10.0, 8.0), c.wall, 0.0);
+        }
+        if c.windows {
+            let (cols, rows) = (((w - 10.0) / 10.0) as u32, ((h - 12.0) / 13.0).max(0.0) as u32);
+            for row in 0..rows {
+                for col in 0..cols {
+                    let n = i.wrapping_mul(131).wrapping_add(row * 17 + col * 5 + 9_000);
+                    if noise(n) > 0.62 {
+                        continue;
+                    }
+                    let on = ((lit * 1.08 - noise(n + 1)) * 14.0).clamp(0.0, 1.0);
+                    let tone = if noise(n + 2) > 0.8 { Rgba::hex(0xFF7FB0) } else { Rgba::hex(0xFFD58A) };
+                    let a = 20.0 + on * (150.0 + 70.0 * noise(n + 3));
+                    p.rect(Rect::new(x + 7.0 + col as f32 * 10.0, top + 9.0 + row as f32 * 13.0, 5.0, 7.0), tone.with_alpha(a as u8), 0.0);
+                }
+            }
+        }
+        x += w + if noise(i + 4) > 0.8 { 8.0 } else { 0.0 };
+        i += 11;
+    }
+}
+
+fn sea(p: &mut Painter, t: f32, cx: f32, fw: f32, fh: f32, horizon: f32, r: f32, lit: f32) {
+    p.gradient(Rect::new(0.0, horizon, fw, fh - horizon), SEA, 180.0, 0.0);
+    let glow = Rgba::hex(0xFF8F78);
+    p.gradient(Rect::new(0.0, horizon, fw, 2.0), [glow.with_alpha(40), glow.with_alpha(230), glow.with_alpha(40)], 90.0, 0.0);
+    for i in 0..24u32 {
+        let k = i as f32 / 23.0;
+        let y = horizon + 6.0 + 200.0 * k.powf(1.25);
+        let w = r * (1.75 - 1.15 * k) * (0.72 + 0.28 * (t * 1.1 + i as f32 * 1.9).sin());
+        let x = cx + (t * 0.8 + i as f32 * 1.3).sin() * (4.0 + 12.0 * k);
+        let tone = ramp(SUN, k).with_alpha((175.0 * (1.0 - k) + 12.0) as u8);
+        p.gradient(Rect::new(x - w * 0.5, y, w, 2.5 + 2.0 * k), [tone.with_alpha(0), tone, tone.with_alpha(0)], 90.0, 1.2);
+    }
+    for i in 0..90u32 {
+        let k = noise(i + 700);
+        let y = horizon + 8.0 + k * k * 240.0;
+        let a = (0.5 + 0.5 * (t * (0.8 + noise(i + 720)) + noise(i + 740) * 6.3).sin()) * (1.0 - k) * (40.0 + 110.0 * lit);
+        let tone = if noise(i + 760) > 0.5 { Rgba::hex(0xFF8FB8) } else { Rgba::hex(0xFFC98A) };
+        p.rect(Rect::new(noise(i + 780) * fw, y, 10.0 + 34.0 * k, 1.6), tone.with_alpha(a as u8), 0.8);
+    }
+}
+
+/// `flip` is 1 or -1: the side the trunk leans to.
+fn palm(p: &mut Painter, foot: [f32; 2], height: f32, flip: f32, seed: u32, t: f32) {
+    let ink = Rgba::hex(0x12061F);
+    let sway = (t * 0.7 + seed as f32).sin();
+    let at = |k: f32| [foot[0] + flip * height * (0.05 * k + 0.17 * k * k) + sway * height * 0.008 * k * k, foot[1] - height * k];
+    for i in 0..16 {
+        let k = i as f32 / 16.0;
+        p.segment(at(k), at(k + 0.07), height * (0.040 - 0.018 * k), ink);
+    }
+    let crown = at(1.0);
+    for f in 0..10u32 {
+        let spread = f as f32 / 9.0;
+        let angle = (-205.0 + 230.0 * spread + (noise(seed + f) - 0.5) * 16.0 + sway * 1.6).to_radians();
+        let long = height * (0.34 + 0.12 * noise(seed + f + 30));
+        let drop = height * (0.20 + 0.10 * noise(seed + f + 60));
+        let rib = |k: f32| [crown[0] + angle.cos() * long * k, crown[1] + angle.sin() * long * k * 0.8 + drop * k * k];
+        for i in 0..9 {
+            let k = i as f32 / 9.0;
+            p.segment(rib(k), rib(k + 0.12), height * (0.011 - 0.007 * k), ink);
+        }
+        for i in 2..26 {
+            let k = i as f32 / 26.0;
+            let (a, b) = (rib(k), rib(k + 0.03));
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let n = (dx * dx + dy * dy).sqrt().max(0.01);
+            let (dx, dy) = (dx / n, dy / n);
+            let leaf = height * 0.105 * (k * 3.0).min(1.0) * (1.15 - 0.75 * k);
+            for side in [-1.0_f32, 1.0] {
+                let tip = [a[0] + leaf * (dx * 0.75 - dy * side * 0.55), a[1] + leaf * (dy * 0.75 + dx * side * 0.55 + 0.42)];
+                p.segment(a, tip, height * 0.0062, ink);
+            }
+        }
+    }
+    for (dx, dy) in [(-0.016, 0.012), (0.014, 0.016), (0.0, 0.026)] {
+        disc(p, crown[0] + dx * height, crown[1] + dy * height, height * 0.016, ink);
+    }
+}
+
+fn brand(p: &mut Painter, cx: f32, y: f32, size: TypeToken) {
+    for (d, a) in [(9.0, 60), (7.0, 90), (5.0, 130)] {
+        p.text_center(BRAND, cx + d, y + d, size, Rgba::hex(0x2A0A3C).with_alpha(a));
+    }
+    p.text_center(BRAND, cx + 4.0, y + 4.0, size, Rgba::hex(0xFF2F86));
+    p.text_center(BRAND, cx + 2.0, y + 2.0, size, Rgba::hex(0xC2186B));
+    p.text_center(BRAND, cx, y, size, Rgba::hex(0xFFF6EC));
+}
+
+/// "21 567 de 104 744", the way Portuguese groups digits.
+pub fn scene_count(made: u64, of: u64) -> Line<48> {
+    let mut out = Line::new();
+    for (i, n) in [made.min(of), of].into_iter().enumerate() {
+        if i > 0 {
+            let _ = out.write_str(" de ");
+        }
+        for c in grouped(n).as_str().chars() {
+            let _ = out.write_char(if c == ',' { ' ' } else { c });
+        }
+    }
+    out
+}
+
+pub fn scene_tip(t: f64) -> &'static str {
+    TIPS[(t.max(0.0) / TIP_S) as usize % TIPS.len()]
+}
+
+pub fn scene_panel(full_w: f32, full_h: f32) -> Rect {
+    let w = 900.0_f32.min(full_w - 2.0 * SIDE_MARGIN).max(1.0);
+    Rect::new((full_w - w) * 0.5, (full_h * SCENE_PANEL_Y).round(), w, 128.0)
+}
+
 pub fn scene_bar(full_w: f32, full_h: f32) -> Rect {
-    let w = 760.0_f32.min(full_w - 2.0 * SIDE_MARGIN).max(1.0);
-    Rect::new((full_w - w) * 0.5, (full_h * SCENE_BAR_Y).round(), w, 10.0)
+    let r = scene_panel(full_w, full_h);
+    Rect::new(r.x + 30.0, r.y + 64.0, (r.w - 60.0).max(1.0), 14.0)
+}
+
+fn progress(p: &mut Painter, v: &PrewarmView, t: f32, fw: f32, fh: f32) {
+    let (panel, bar) = (scene_panel(fw, fh), scene_bar(fw, fh));
+    p.rect(panel, Rgba::hex(0x16072A).with_alpha(205), 24.0);
+    p.border(panel, Rgba::hex(0xFF5C93).with_alpha(120), 1.5, 24.0, None);
+    let head = bar.y - 18.0;
+    p.text(v.title.as_str(), bar.x, head, HEADING, HEADING_INK, false);
+    p.text_right(percent_line(v.made, v.of).as_str(), bar.right(), head + 2.0, SCENE_PERCENT, Rgba::hex(0xFFC46B), true);
+    let radius = bar.h * 0.5;
+    p.rect(bar, Rgba::hex(0xFFFFFF).with_alpha(34), radius);
+    let w = bar.w * v.fill.clamp(0.0, 1.0);
+    if w >= 1.0 {
+        let fill = Rect::new(bar.x, bar.y, w, bar.h);
+        p.gradient(fill, SCENE_FILL, 90.0, radius.min(w * 0.5));
+        if w > bar.h {
+            let shine = Rgba::hex(0xFFFFFF);
+            let span = w + 180.0;
+            let x = bar.x - 180.0 + (t / 2.6).fract() * span;
+            p.push_clip(Rect::new(fill.x + radius * 0.5, fill.y, (w - radius).max(1.0), fill.h));
+            p.gradient(Rect::new(x, bar.y, 180.0, bar.h), [shine.with_alpha(0), shine.with_alpha(105), shine.with_alpha(0)], 90.0, 0.0);
+            p.pop_clip();
+            let (hx, hy) = (fill.right() - radius, bar.y + radius);
+            for (r, a) in [(20.0, 22), (15.0, 36), (11.0, 60)] {
+                disc(p, hx, hy, r + 1.5 * (t * 3.0).sin(), Rgba::hex(0xFFC46B).with_alpha(a));
+            }
+            disc(p, hx, hy, radius - 1.0, Rgba::hex(0xFFF6EC));
+        }
+    }
+    let foot = bar.bottom() + 28.0;
+    p.text(left_line(v.left_s).as_str(), bar.x, foot, SCENE_TEXT, PERCENT_INK, false);
+    p.text_right(scene_count(v.made, v.of).as_str(), bar.right(), foot, SCENE_TEXT, COUNT_INK, true);
+    // Each tip fades in and out on its own clock.
+    let k = (v.t.max(0.0) / TIP_S).fract() as f32 * TIP_S as f32;
+    let seen = if v.reduce_motion { 1.0 } else { (k / 0.5).min((TIP_S as f32 - k) / 0.5).clamp(0.0, 1.0) };
+    let ink = Rgba::hex(0xFFE3EE).with_alpha((225.0 * seen) as u8);
+    p.text_center(scene_tip(v.t), fw * 0.5, panel.bottom() + 36.0, SCENE_TEXT, ink);
 }
 
 fn paint_scene(p: &mut Painter, v: &PrewarmView) {
+    p.measure(WARM, HEADING, true);
+    p.measure(WARM, SCENE_PERCENT, true);
+    p.measure(WARM, SCENE_TEXT, true);
+    p.measure(SCENE_WARM, SCENE_TEXT, false);
+    for tip in TIPS {
+        p.measure(tip, SCENE_TEXT, false);
+    }
     let (fw, fh) = (p.full_w(), p.full_h());
     let cx = fw * 0.5;
     let horizon = (fh * 0.62).round();
+    // An hour is enough: f32 keeps the motion smooth below it.
+    let t = if v.reduce_motion { 2.0 } else { (v.t % 3_600.0) as f32 };
+    let lit = v.fill.clamp(0.0, 1.0);
     p.set_opacity(v.level);
     p.gradient(Rect::new(0.0, 0.0, fw, horizon + 1.0), SKY, 180.0, 0.0);
-    let sun = 460.0_f32.min(fw * 0.6);
+    stars(p, t, fw, horizon);
+    let r = 255.0_f32.min(fw * 0.3);
     p.push_clip(Rect::new(0.0, 0.0, fw, horizon));
-    p.gradient(Rect::new(cx - sun * 0.5, horizon - sun * 0.78, sun, sun), SUN, 180.0, sun * 0.5);
+    sun(p, cx, horizon - r * 0.72, r, horizon, t);
+    clouds(p, t, fw, horizon);
+    city(p, &City { seed: 31, low: 46.0, high: 250.0, wall: Rgba::hex(0x8A3A78), windows: false }, fw, horizon, lit, t);
+    city(p, &City { seed: 977, low: 26.0, high: 190.0, wall: Rgba::hex(0x35104A), windows: true }, fw, horizon, lit, t);
     p.pop_clip();
-    p.gradient(Rect::new(0.0, horizon, fw, fh - horizon), SEA, 180.0, 0.0);
-    for i in 0..7 {
-        let k = i as f32;
-        let w = sun * (0.86 - k * 0.1);
-        let line = Rect::new(cx - w * 0.5, horizon + 8.0 + k * 13.0, w, 3.0);
-        p.rect(line, Rgba::hex(0xFF8A70).with_alpha(150 - i * 18), 1.5);
+    sea(p, t, cx, fw, fh, horizon, r, lit);
+    if fw >= 1_300.0 {
+        let tall = fh.min(fw * 0.5625);
+        for (edge, flip) in [(0.0, 1.0_f32), (fw, -1.0)] {
+            let x = |d: f32| edge + flip * d;
+            let sand = Rgba::hex(0x12061F);
+            disc(p, x(40.0), fh + 760.0, 850.0, sand);
+            disc(p, x(-60.0), fh + 330.0, 480.0, sand);
+            palm(p, [x(70.0), fh - 60.0], tall * 0.60, flip, 5 + edge as u32, t);
+            palm(p, [x(200.0), fh - 40.0], tall * 0.36, flip, 19 + edge as u32, t);
+        }
     }
-    let brand = BRAND_TYPE;
-    let baseline = horizon - 96.0;
-    p.text_center(BRAND, cx + 3.0, baseline + 4.0, brand, Rgba::hex(0x1A0B33).with_alpha(190));
-    p.text_center(BRAND, cx, baseline, brand, Rgba::hex(0xFFFFFF));
-    let bar = scene_bar(fw, fh);
-    p.text_center(v.title.as_str(), cx, bar.y - 20.0, HEADING, HEADING_INK);
-    p.rect(bar, TRACK, 5.0);
-    let w = bar.w * v.fill.clamp(0.0, 1.0);
-    if w >= 1.0 {
-        p.gradient(Rect::new(bar.x, bar.y, w, bar.h), SCENE_FILL, 90.0, 5.0_f32.min(w * 0.5));
-    }
-    let readout = bar.bottom() + 26.0;
-    p.text(percent_line(v.made, v.of).as_str(), bar.x, readout, HEADING, HEADING_INK, true);
-    p.text_right(count_line(v.made, v.of).as_str(), bar.right(), readout, COUNT, COUNT_INK, true);
-    p.text_center(left_line(v.left_s).as_str(), cx, readout, COUNT, PERCENT_INK);
-    p.text_center(CREDIT, cx, fh - 28.0, CREDIT_TYPE, COUNT_INK);
+    let size = if fw >= 1_000.0 { BRAND_TYPE } else { TypeToken { size: 46.0, line: 52.0, semibold: true } };
+    brand(p, cx, horizon - r * 0.72 + size.size * 0.18, size);
+    progress(p, v, t, fw, fh);
+    p.text_center(CREDIT, cx, fh - 24.0, CREDIT_TYPE, COUNT_INK);
     p.set_opacity(1.0);
 }
 
@@ -467,6 +725,15 @@ mod tests {
         assert_eq!(percent_line(58_565, 60_620).as_str(), "97%");
         assert_eq!(count_line(0, 0).as_str(), "");
         assert_eq!(percent_line(0, 0).as_str(), "");
+    }
+
+    #[test]
+    fn the_scene_counts_in_portuguese_and_turns_its_tips() {
+        assert_eq!(scene_count(21_567, 104_744).as_str(), "21 567 de 104 744");
+        assert_eq!(scene_count(900, 800).as_str(), "800 de 800");
+        assert_eq!(scene_tip(-1.0), TIPS[0]);
+        assert_eq!(scene_tip(TIP_S * 1.5), TIPS[1]);
+        assert_eq!(scene_tip(TIP_S * TIPS.len() as f64 + 0.1), TIPS[0]);
     }
 
     #[test]

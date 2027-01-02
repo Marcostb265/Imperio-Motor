@@ -101,6 +101,33 @@ fn the_boot_screen_draws_the_imperio_scene_over_the_whole_screen() {
 }
 
 #[test]
+fn the_scene_fits_every_output_and_shows_the_time_left() {
+    let quiet = Settings::defaults().with(SettingId::BootHint, value::OFF).with(SettingId::PerfHud, value::HUD_OFF);
+    for (w, h, name) in [(1920, 1080, "05_cena_1080p.png"), (3440, 1440, "06_cena_ultralargo.png"), (1280, 720, "07_cena_720p.png"), (3840, 2160, ""), (5120, 1440, ""), (800, 1280, "08_cena_estreita.png")] {
+        let spec = OutputSpec::new(w, h, 1);
+        let mut shell = OverlayShell::new(quiet, display_4k(), 0.0);
+        let mut host = RecordingHost::default();
+        let mut text = TextSystem::new();
+        let mut packet = FramePacket::with_capacity();
+        shell.set_prewarm_titles("A preparar os gráficos", "A carregar os gráficos");
+        for (made, t) in [(1_000, 0.1), (21_567, 20.0), (21_567, 21.5)] {
+            shell.set_prewarm(PrewarmReport::active(made, 104_744, false, PrewarmLook::Boot), t);
+            shell.tick(t, &mut host);
+            shell.build(&mut packet, &mut text, spec, t as u64 + 1).unwrap();
+        }
+        packet.validate(spec).unwrap();
+        assert!(!text.overflowed(), "{w}x{h}: the letters do not fit");
+        assert!(packet.quads().len() < 12_000, "{w}x{h}: {} shapes", packet.quads().len());
+        println!("{w}x{h}: {} shapes", packet.quads().len());
+        if !name.is_empty() {
+            let back = Image { width: w, height: h, rgba: vec![255; (w * h * 4) as usize] };
+            let img = render(&packet, &back, text.atlas().pixels(), ATLAS_SIZE, UiParams::default());
+            save(name, &img);
+        }
+    }
+}
+
+#[test]
 fn a_tiny_batch_never_covers_the_game() {
     let backdrop = bright_scene();
     for (made, of) in [(0, 1), (3, SCENE_FROM - 1)] {

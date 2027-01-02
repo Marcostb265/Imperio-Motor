@@ -31,6 +31,13 @@ O Motor Imperio não é um produto oficial do projeto Larp.
 - `crates/larp-ingame-ui/src/settings.rs`: a pesquisa do menu também encontra os nomes em português.
 - Testes atualizados para o novo desenho; `crates/larp-ingame-ui/tests/menu_shots.rs` desenha os menus sem o jogo.
 
+## Alterações da versão 0.9.1-6 (02/01/2027)
+
+- `crates/larp-ingame-ui/src/prewarm.rs`: ecrã de carregamento novo, com o título Imperio Oficial. Cidade ao pôr do sol
+  desenhada por código, com movimento; as janelas acendem com o progresso. Painel com percentagem, tempo que falta e
+  dicas. Código do Imperio.
+- `crates/larp-ingame-ui/tests/prewarm_shots.rs`: o ecrã novo é testado em seis tamanhos de ecrã.
+
 ## Alterações da versão 0.9.1-5 (02/01/2027)
 
 - Mais FPS em processadores Intel com 6 núcleos rápidos e Hyper-Threading (12600K, 13600K, 14400F, 14600K):
@@ -92,4 +99,4 @@ Segundo grupo de correções, também propostas ao Larp e com a mesma licença:
 Os nomes internos (`larp_runtime`, variáveis `LARP_*`, `lmb.toml`) mantêm-se, porque o jogo convertido,
 as definições e a cache dependem deles.
 
-Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.5`.
+Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.6`.
