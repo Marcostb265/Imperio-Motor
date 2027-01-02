@@ -106,7 +106,7 @@ fn decide(mode: Mode, dedicated: u64) -> Option<bool> {
         Mode::On => Some(true),
         Mode::Off => Some(false),
         Mode::Auto if dedicated == 0 => None,
-        Mode::Auto => Some(!crate::heaps::low_end(dedicated)),
+        Mode::Auto => Some(dedicated >= crate::heaps::TINY_CARD),
     }
 }
 
@@ -130,7 +130,7 @@ pub(crate) fn enabled() -> bool {
             on,
             mode = ?*MODE,
             dedicated_mb = dedicated >> 20,
-            "residency: WDDM tiered residency priorities (LARP_RESIDENCY_PRIORITY=0|1|auto; auto is off under 10 GiB)"
+            "residency: WDDM tiered residency priorities (LARP_RESIDENCY_PRIORITY=0|1|auto; auto is off under 7 GiB)"
         );
         on
     })
@@ -808,12 +808,13 @@ mod tests {
     }
 
     #[test]
-    fn auto_mode_tags_from_10_gib_and_overrides_win_on_every_card() {
+    fn auto_mode_tags_from_7_gib_and_overrides_win_on_every_card() {
         let gib = |n: u64| n << 30;
         for (dedicated, auto) in [
             (gib(6), false),
-            (gib(8), false),
-            (gib(10) - 1, false),
+            (gib(7) - 1, false),
+            (gib(7), true),
+            (7956 << 20, true),
             (gib(10), true),
             (gib(12), true),
             (gib(16), true),

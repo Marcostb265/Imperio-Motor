@@ -401,9 +401,11 @@ fn workers(h: &Host, auto: &str) -> usize {
     if auto == "off" {
         8
     } else if h.intel_hybrid && h.p_cores > 0 {
-        // Size from P-cores / P-LPs so 6P hybrids (12600K/13600K/14600KF/185H/285H)
-        // and 8P no-HT Arrow Lake (265K/275HX/285K) avoid E-core / LP-E barrier stragglers.
-        if h.p_cores <= 6 {
+        // Same rule as the engine: 6P hybrids with HT need more than five workers for the
+        // lighting split. Size from P-cores / P-LPs so 6P no-HT (285H) and 8P no-HT Arrow Lake (265K/275HX/285K) avoid E-core / LP-E barrier stragglers.
+        if h.p_cores == 6 && h.p_lps >= 12 {
+            8
+        } else if h.p_cores <= 6 {
             5
         } else if h.p_cores >= 10 || (h.p_cores >= 8 && h.p_lps >= 16) {
             8
@@ -2593,7 +2595,7 @@ mod tests {
             ),
             5
         );
-        // 6P+8E i5-14600KF (HT): 6 P-cores, 12 P-LPs -> 5 workers
+        // 6P+8E i5-14600KF (HT): 6 P-cores, 12 P-LPs -> 8 workers
         assert_eq!(
             workers(
                 &Host {
@@ -2606,7 +2608,7 @@ mod tests {
                 },
                 "on"
             ),
-            5
+            8
         );
         // 8P+16E Core Ultra 9 285K / 275HX (no-HT): 8 P-cores, 8 P-LPs -> 6 workers
         assert_eq!(

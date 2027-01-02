@@ -31,6 +31,15 @@ O Motor Imperio não é um produto oficial do projeto Larp.
 - `crates/larp-ingame-ui/src/settings.rs`: a pesquisa do menu também encontra os nomes em português.
 - Testes atualizados para o novo desenho; `crates/larp-ingame-ui/tests/menu_shots.rs` desenha os menus sem o jogo.
 
+## Alterações da versão 0.9.1-5 (02/01/2027)
+
+- Mais FPS em processadores Intel com 6 núcleos rápidos e Hyper-Threading (12600K, 13600K, 14400F, 14600K):
+  `larp-core/src/thread_policy.rs` e `launcher/apps/larp-launcher/src/frontier.rs` passam de 5 para 8 linhas de
+  gravação. Com 5, a divisão da iluminação por vários núcleos nunca era instalada e esse passo ocupava um só núcleo
+  cerca de 20 ms por imagem. Num i5-14400F com RTX 4060, a média passou de 34 para 39 FPS. Código do Imperio.
+- Placas de 7 a 10 GB: `larp-gpu/src/residency.rs` passa a pedir ao Windows que mantenha os alvos de imagem na memória
+  da placa. Antes, mudar o DLSS com o jogo aberto podia deixar o jogo preso a cerca de 10 FPS. Código do Imperio.
+
 ## Alterações da versão 0.9.1-4 (02/01/2027)
 
 - `larp-settings-core/src/pipeline.rs` (em `crates/` e em `launcher/crates/`): com DLSS escolhido numa placa sem RTX, o motor
@@ -83,4 +92,4 @@ Segundo grupo de correções, também propostas ao Larp e com a mesma licença:
 Os nomes internos (`larp_runtime`, variáveis `LARP_*`, `lmb.toml`) mantêm-se, porque o jogo convertido,
 as definições e a cache dependem deles.
 
-Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.4`.
+Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.5`.

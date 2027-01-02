@@ -550,7 +550,10 @@ pub fn recommended_subrender_workers(logical_processors: usize) -> usize {
 /// Recording worker budget on hybrid CPUs sized from physical P-cores and P-LPs
 /// so `HIGHEST`-priority Subrender workers do not spill onto slower E-cores or
 /// L3-less LP-E cores at the frame join barrier:
-/// - `<= 6` P-cores (`12600K`/`13600K`/`14600KF`/`185H`/`285H`): `5` workers
+/// - `6` P-cores with HT (`12600K`/`13600K`/`14400F`/`14600KF`/`185H`): `8` workers.
+///   The lighting split only installs above the title's five workers; without it
+///   the lighting phase holds one core for ~20 ms of each frame (Imperio).
+/// - `<= 6` P-cores otherwise (`285H`): `5` workers
 ///   (leaves P-core headroom for Render + Main + Audio).
 /// - `8` P-cores without HT (`265`/`275HX`/`285K`, `p_lps < 16`): `6` workers
 ///   (`6` Subrender + `1` Render + `1` Main = `8` P-cores exact).
@@ -558,7 +561,9 @@ pub fn recommended_subrender_workers(logical_processors: usize) -> usize {
 ///   physical P-cores: `8` workers.
 #[must_use]
 pub fn recommended_hybrid_subrender_workers(p_phys_cores: usize, p_lps: usize) -> usize {
-    if p_phys_cores <= 6 {
+    if p_phys_cores == 6 && p_lps >= 12 {
+        8
+    } else if p_phys_cores <= 6 {
         5
     } else if p_phys_cores >= 10 || (p_phys_cores >= 8 && p_lps >= 16) {
         8
@@ -3295,9 +3300,9 @@ mod tests {
     fn recommended_subrender_workers_matches_hybrid_and_uniform_topologies() {
         // (name, p_cores, p_smt, ring_e, lpe, expected_workers)
         let cases = [
-            ("i5-12600K (6P/12T + 4E)", 6, 2, 4, 0, 5),
-            ("i5-14600KF (6P/12T + 8E)", 6, 2, 8, 0, 5),
-            ("Core Ultra 9 185H (6P/12T + 8E + 2LP-E)", 6, 2, 8, 2, 5),
+            ("i5-12600K / i5-14400F (6P/12T + 4E)", 6, 2, 4, 0, 8),
+            ("i5-14600KF (6P/12T + 8E)", 6, 2, 8, 0, 8),
+            ("Core Ultra 9 185H (6P/12T + 8E + 2LP-E)", 6, 2, 8, 2, 8),
             ("Core Ultra 9 285H (6P/6T + 8E + 2LP-E no-HT)", 6, 1, 8, 2, 5),
             ("Core Ultra 9 285K/275HX (8P/8T + 16E no-HT)", 8, 1, 16, 0, 6),
             ("i9-14900K (8P/16T + 16E)", 8, 2, 16, 0, 8),
