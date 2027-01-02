@@ -31,6 +31,15 @@ O Motor Imperio não é um produto oficial do projeto Larp.
 - `crates/larp-ingame-ui/src/settings.rs`: a pesquisa do menu também encontra os nomes em português.
 - Testes atualizados para o novo desenho; `crates/larp-ingame-ui/tests/menu_shots.rs` desenha os menus sem o jogo.
 
+## Alterações da versão 0.9.1-7 (02/01/2027)
+
+- O jogo preparado passa a chamar-se `MotorImperio.exe` (antes `larp.exe`): `tools/larp-convert/src/manifest.rs`,
+  `tools/larp-convert/src/launch.rs` e `launcher/apps/larp-launcher/src/native_setup/names.rs`. O ficheiro é criado no
+  computador de cada pessoa, a partir da sua própria cópia do jogo, e não vem no pacote.
+- `native_setup/steps.rs`: o `larp.exe` antigo só é apagado depois de o novo estar criado e confirmado.
+- `larp-hle/src/settings/boot.rs`, `apps/larp/src/nvprofile.rs` e os restantes ficheiros do launcher reconhecem os dois
+  nomes: um só jogo aberto de cada vez, atualizações, relatórios e perfil da placa NVIDIA.
+
 ## Alterações da versão 0.9.1-6 (02/01/2027)
 
 - `crates/larp-ingame-ui/src/prewarm.rs`: ecrã de carregamento novo, com o título Imperio Oficial. Cidade ao pôr do sol
@@ -99,4 +108,4 @@ Segundo grupo de correções, também propostas ao Larp e com a mesma licença:
 Os nomes internos (`larp_runtime`, variáveis `LARP_*`, `lmb.toml`) mantêm-se, porque o jogo convertido,
 as definições e a cache dependem deles.
 
-Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.6`.
+Código desta versão: https://github.com/Marcostb265/Imperio-Motor, etiqueta `v0.9.1-imperio.7`.

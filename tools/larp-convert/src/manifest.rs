@@ -25,7 +25,7 @@ pub struct Names {
 }
 
 pub static CURRENT: Names = Names {
-    title: "larp.exe",
+    title: "MotorImperio.exe",
     hal: "larp_hal.dll",
     hosted_runtime: "bin/larp.exe",
     direct_runtime: "larp_runtime.dll",

@@ -58,7 +58,7 @@ pub fn write(
 $ErrorActionPreference = 'Stop'
 if (!$GameDir) {{ $GameDir = {default_game} }}
 $GameDir = (Resolve-Path -LiteralPath $GameDir).ProviderPath
-$NativeTitle = Join-Path $PSScriptRoot 'larp.exe'
+$NativeTitle = Join-Path $PSScriptRoot 'MotorImperio.exe'
 "#
         )
     } else {
@@ -108,7 +108,7 @@ $env:LARP_PREWARM_TIER = 'full'
     } else {
         r#"
 $env:LARP_GAME_DIR = $GameDir
-$env:LARP_TITLE_EXE = Join-Path $PSScriptRoot 'larp.exe'
+$env:LARP_TITLE_EXE = Join-Path $PSScriptRoot 'MotorImperio.exe'
 $env:LARP_HAL_DLL = Join-Path $PSScriptRoot 'larp_hal.dll'
 if (!(Test-Path -LiteralPath $env:LARP_HAL_DLL -PathType Leaf)) {
     throw "Cannot find the staged HAL at $env:LARP_HAL_DLL."

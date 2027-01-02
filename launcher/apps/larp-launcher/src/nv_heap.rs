@@ -6,7 +6,8 @@ use crate::discover::LaunchTarget;
 
 const LEGACY_NATIVE_LEAF: &str = crate::native_setup::LEGACY.exe;
 pub const HOSTED_LEAVES: [&str; 3] = ["larp.exe", "larp-znver5.exe", "larp-alderlake.exe"];
-pub const VALID_LEAVES: [&str; 4] = [
+pub const VALID_LEAVES: [&str; 5] = [
+    crate::native_setup::NATIVE_EXE,
     "larp.exe",
     "larp-znver5.exe",
     "larp-alderlake.exe",
@@ -18,7 +19,8 @@ pub fn is_valid_leaf(leaf: &str) -> bool {
 }
 
 pub fn is_native_leaf(leaf: &str) -> bool {
-    leaf == crate::native_setup::NATIVE_EXE || leaf == LEGACY_NATIVE_LEAF
+    use crate::native_setup::{NATIVE_EXE, OLD_NATIVE_EXE};
+    [NATIVE_EXE, OLD_NATIVE_EXE, LEGACY_NATIVE_LEAF].contains(&leaf)
 }
 pub const WINE_SKIP_STATUS: &str = "Windows driver profile check skipped under Wine/Proton";
 
@@ -1107,7 +1109,7 @@ mod tests {
         for hosted in ["larp.exe", "larp-znver5.exe"] {
             fs::write(root.join("bin").join(hosted), b"hosted").unwrap();
         }
-        for leaf in ["larp.exe", "Native-VI.exe"] {
+        for leaf in ["MotorImperio.exe", "larp.exe", "Native-VI.exe"] {
             fs::write(root.join(leaf), b"native").unwrap();
             let rec = Record::observe(
                 &root.join("nv-profile"),

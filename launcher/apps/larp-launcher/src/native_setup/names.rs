@@ -1,6 +1,8 @@
 use super::*;
 
-pub const NATIVE_EXE: &str = "larp.exe";
+pub const NATIVE_EXE: &str = "MotorImperio.exe";
+/// The converted game's name before Motor Imperio 0.9.1-7. Only recognised to replace it.
+pub const OLD_NATIVE_EXE: &str = "larp.exe";
 pub const HAL_DLL: &str = "larp_hal.dll";
 pub const RUNTIME_DLL: &str = "larp_runtime.dll";
 pub const ZNVER5_RUNTIME_DLL: &str = "larp_runtime_znver5.dll";
@@ -118,9 +120,10 @@ impl NativeNames {
 }
 
 pub fn has_native_exe(root: &Path) -> bool {
-    GENERATIONS
-        .into_iter()
-        .any(|names| is_native_exe(&root.join(names.exe)))
+    is_native_exe(&root.join(OLD_NATIVE_EXE))
+        || GENERATIONS
+            .into_iter()
+            .any(|names| is_native_exe(&root.join(names.exe)))
 }
 
 pub fn has_converted_install(root: &Path) -> bool {
@@ -134,7 +137,7 @@ pub fn is_native_exe(exe: &Path) -> bool {
         return false;
     };
     leaf.eq_ignore_ascii_case(LEGACY.exe)
-        || (leaf.eq_ignore_ascii_case(CURRENT.exe)
+        || ((leaf.eq_ignore_ascii_case(CURRENT.exe) || leaf.eq_ignore_ascii_case(OLD_NATIVE_EXE))
             && (exe.with_file_name(CURRENT.manifest).is_file() || has_native_section(exe)))
 }
 
@@ -200,7 +203,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let hosted = pe_with_section(b".text\0\0\0");
-        for path in ["bin/larp.exe", "larp.exe"] {
+        for path in ["bin/larp.exe", "larp.exe", NATIVE_EXE] {
             put(&root.join(path), &hosted);
             assert!(!is_native_exe(&root.join(path)), "{path}");
         }
@@ -216,6 +219,15 @@ mod tests {
         assert!(is_native_exe(&root.join("larp.exe")));
         assert!(has_converted_install(root));
         assert!(!is_native_exe(&root.join("bin/larp.exe")));
+    }
+
+    #[test]
+    fn the_game_is_recognised_by_its_new_and_its_old_name() {
+        for name in [NATIVE_EXE, OLD_NATIVE_EXE] {
+            let dir = tempfile::tempdir().unwrap();
+            put(&dir.path().join(name), pe_with_section(b".nvid\0\0\0"));
+            assert!(has_native_exe(dir.path()), "{name}");
+        }
     }
 
     #[test]

@@ -185,6 +185,7 @@ fn is_larp_image(image: &Path) -> bool {
         let name = name.to_string_lossy().to_ascii_lowercase();
         (cfg!(not(windows)) && name == "larp")
             || name == discover::LEGACY_NATIVE_IMAGE
+            || name == discover::NATIVE_IMAGE
             || (name.starts_with("larp")
                 && name.ends_with(".exe")
                 && !name.starts_with("larp-launcher")
@@ -283,6 +284,7 @@ fn is_game_process(name: &std::ffi::OsStr) -> bool {
             | "larp-alderlake.exe"
             | "larp"
             | discover::LEGACY_NATIVE_IMAGE
+            | discover::NATIVE_IMAGE
     )
 }
 

@@ -1109,7 +1109,9 @@ pub(crate) fn is_hosted_game_exe(name: &std::ffi::OsStr) -> bool {
 }
 
 fn is_update_game_exe(name: &std::ffi::OsStr) -> bool {
-    name.eq_ignore_ascii_case(crate::native_setup::LEGACY.exe) || is_hosted_game_exe(name)
+    name.eq_ignore_ascii_case(crate::native_setup::LEGACY.exe)
+        || name.eq_ignore_ascii_case(crate::native_setup::NATIVE_EXE)
+        || is_hosted_game_exe(name)
 }
 
 fn ensure_game_process_idle(
@@ -1617,6 +1619,9 @@ pub fn download_and_apply_update(
 }
 
 fn is_converted_game_file(name: &str) -> bool {
+    if name.eq_ignore_ascii_case(crate::native_setup::OLD_NATIVE_EXE) {
+        return true;
+    }
     crate::native_setup::GENERATIONS.into_iter().any(|names| {
         [
             names.exe,
@@ -2943,6 +2948,7 @@ mod tests {
         let root = dir.path();
         assert!(!is_protected_user_path(Path::new("bin/larp.exe")));
         let protected = [
+            "MotorImperio.exe",
             "larp.exe",
             "larp-game-dir.txt",
             "larp-manifest.json",

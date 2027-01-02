@@ -30,7 +30,7 @@ pub const SIZES_MB: [u32; 2] = [1024, 2048];
 /// The minimum NVIDIA shader heap required for stable runtime operation, MiB.
 pub const REQUIRED_HEAP_MB: u32 = 2048;
 /// Known shipping engine executable file names that share a release `bin\` folder.
-const KNOWN_ENGINE_EXES: [&str; 3] = ["larp.exe", "larp-znver5.exe", "larp-alderlake.exe"];
+const KNOWN_ENGINE_EXES: [&str; 4] = ["MotorImperio.exe", "larp.exe", "larp-znver5.exe", "larp-alderlake.exe"];
 
 const MAX_DXCACHE_DIR_UTF16: usize = 230;
 const NVDRS_DWORD_TYPE: u32 = 0;
@@ -2256,6 +2256,13 @@ mod direct_options_tests {
         assert_eq!(driver.commits.get(), 1);
         set_direct_heap(&driver, "LARP.EXE", 1024).unwrap();
         assert_eq!(driver.state(), [row(PROFILE, &["larp.exe", "larp-znver5.exe"], Some(1024))]);
+    }
+
+    #[test]
+    fn the_renamed_game_joins_the_profile_of_an_earlier_install() {
+        let driver = FakeDriver::with(&[(PROFILE, &["larp.exe"], Some(2048))]);
+        set_direct_heap(&driver, "MotorImperio.exe", 2048).unwrap();
+        assert_eq!(driver.state(), [row(PROFILE, &["larp.exe", "MotorImperio.exe"], Some(2048))]);
     }
 
     #[test]

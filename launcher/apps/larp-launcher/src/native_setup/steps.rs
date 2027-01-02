@@ -754,6 +754,14 @@ impl<'a> Setup<'a> {
     }
 
     fn remove_retired_install(&mut self) {
+        let old = self.root.join(OLD_NATIVE_EXE);
+        if old.is_file()
+            && has_native_section(&old)
+            && is_native_exe(&self.root.join(NATIVE_EXE))
+            && let Err(error) = clean(&old).and_then(|()| Ok(fs::remove_file(&old)?))
+        {
+            self.write_log(&format!("Could not remove the replaced {OLD_NATIVE_EXE}: {error:#}"));
+        }
         let retired = self.names.retired_by();
         if !is_native_exe(&self.root.join(retired.exe))
             && !self.root.join(retired.manifest).is_file()

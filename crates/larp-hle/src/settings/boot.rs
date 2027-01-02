@@ -159,7 +159,8 @@ fn is_live_pid_of(pid: u32, started_unix: u64, image_fits: impl Fn(&str) -> bool
 
 fn is_larp_image(image: &str) -> bool {
     let name = image.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
-    name.starts_with("larp") && name.ends_with(".exe") && name != "larp-launcher.exe"
+    name == "motorimperio.exe"
+        || (name.starts_with("larp") && name.ends_with(".exe") && name != "larp-launcher.exe")
 }
 
 #[cfg(windows)]
@@ -630,6 +631,7 @@ mod tests {
         assert!(!is_live_pid_of(me.pid, me.started_unix + 10 * START_TOLERANCE_SECS, any_image), "{me:?}");
         assert!(!is_live_pid_of(me.pid, me.started_unix, |_| false), "{me:?}");
         assert!(is_larp_image("larp.exe"));
+        assert!(is_larp_image(r"C:\Imperio\MotorImperio.exe"));
         assert!(is_larp_image("larp-znver5.exe"));
         assert!(is_larp_image(r"C:\Larp\bin\larp-znver5.exe"));
         assert!(!is_larp_image("larp-launcher.exe"));

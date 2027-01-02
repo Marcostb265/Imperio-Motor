@@ -200,10 +200,11 @@ fn read_version_at(path: &Path) -> Result<VersionManifest> {
 
 fn is_runtime_exe(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
-    lower.starts_with("larp") || lower == LEGACY_NATIVE_IMAGE
+    lower.starts_with("larp") || lower == LEGACY_NATIVE_IMAGE || lower == NATIVE_IMAGE
 }
 
 pub(crate) const LEGACY_NATIVE_IMAGE: &str = "native-vi.exe";
+pub(crate) const NATIVE_IMAGE: &str = "motorimperio.exe";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LaunchTarget {

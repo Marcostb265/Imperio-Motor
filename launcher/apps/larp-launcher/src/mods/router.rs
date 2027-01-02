@@ -48,6 +48,7 @@ fn is_companion_ext(ext: &str) -> bool {
 pub fn protected_engine_reason(file_name: &str) -> Option<&'static str> {
     let lower = file_name.to_ascii_lowercase();
     if (lower.starts_with("larp") && lower.ends_with(".exe"))
+        || lower == "motorimperio.exe"
         || lower == "play the game.exe"
         // Keep protecting the default executable name from older packages.
         || (lower.starts_with("play ")

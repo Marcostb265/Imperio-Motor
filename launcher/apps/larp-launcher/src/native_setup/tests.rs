@@ -336,6 +336,30 @@ fn a_stopped_rename_keeps_the_old_game_playable() -> Result<()> {
 }
 
 #[test]
+fn preparing_again_replaces_the_game_kept_under_its_old_name() {
+    let mut game = vec![0; 0x200];
+    game[0x3c] = 0x40;
+    game[0x40..0x44].copy_from_slice(b"PE\0\0");
+    game[0x46] = 1;
+    game[0x54] = 0xf0;
+    game[0x40 + 24 + 0xf0..][..8].copy_from_slice(b".nvid\0\0\0");
+    let install = Install::new();
+    install.set_up();
+    let old = install.root.join(OLD_NATIVE_EXE);
+    fs::remove_file(install.root.join(NATIVE_EXE)).unwrap();
+    put(&old, &game);
+    assert_ne!(setup_status(&install.root), SetupStatus::Ready);
+    assert!(has_native_exe(&install.root));
+    install.tools.fail_verify.set(true);
+    assert!(install.set_up_with(&install.request()).0.is_err());
+    assert!(old.is_file(), "the old game stays until the new one is ready");
+    install.tools.fail_verify.set(false);
+    assert!(install.set_up().converted);
+    assert!(install.root.join(NATIVE_EXE).is_file() && !old.exists());
+    assert_eq!(setup_status(&install.root), SetupStatus::Ready);
+}
+
+#[test]
 fn a_hosted_engine_at_the_new_game_path_is_never_removed_as_a_converted_game() {
     let install = Install::named(&LEGACY);
     let hosted = install.root.join("larp.exe");

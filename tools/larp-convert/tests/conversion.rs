@@ -295,7 +295,7 @@ fn full_conversion_verification_and_tamper_detection() {
     fs::create_dir(&t.out).unwrap(); // published into an existing empty destination
     assert_ok(t.full_convert());
     assert_ok(t.verify());
-    let title = t.out.join("larp.exe");
+    let title = t.out.join("MotorImperio.exe");
     let manifest_path = t.out.join("larp-manifest.json");
     let pristine = fs::read(&manifest_path).unwrap();
     let manifest: Value = serde_json::from_slice(&pristine).unwrap();
@@ -319,7 +319,7 @@ fn full_conversion_verification_and_tamper_detection() {
     let mut tampered = original.clone();
     tampered[0x11ff] ^= 1;
     fs::write(&title, tampered).unwrap();
-    assert_error(t.verify(), "larp.exe SHA-256 mismatch");
+    assert_error(t.verify(), "MotorImperio.exe SHA-256 mismatch");
     fs::write(&title, original).unwrap();
 
     let mut tampered = pristine.clone();
@@ -348,7 +348,7 @@ fn rename_to_legacy_install(out: &Path) {
     let mut manifest: Value = serde_json::from_slice(&fs::read(out.join("larp-manifest.json")).unwrap()).unwrap();
     let hashes = manifest["output_sha256"].as_object_mut().unwrap();
     for (current, legacy) in [
-        ("larp.exe", "Native-VI.exe"),
+        ("MotorImperio.exe", "Native-VI.exe"),
         ("bin/larp.exe", "larp.exe"),
         ("larp_hal.dll", "native_vi_hal.dll"),
         ("launch-larp.ps1", "launch-native-vi.ps1"),
@@ -376,7 +376,7 @@ fn a_hosted_runtime_sits_under_bin_and_never_replaces_the_converted_title() {
     assert_ok(t.full_convert());
     let hosted = fs::read(t.tools.join("larp.exe")).unwrap();
     assert_eq!(fs::read(t.out.join("bin/larp.exe")).unwrap(), hosted);
-    assert_ne!(fs::read(t.out.join("larp.exe")).unwrap(), hosted);
+    assert_ne!(fs::read(t.out.join("MotorImperio.exe")).unwrap(), hosted);
     let launcher = fs::read_to_string(t.out.join("launch-larp.ps1")).unwrap();
     assert!(launcher.contains(r"Join-Path $PSScriptRoot 'bin\larp.exe'"));
     fs::remove_file(t.out.join("bin/larp.exe")).unwrap();
